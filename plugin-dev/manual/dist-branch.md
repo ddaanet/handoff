@@ -38,18 +38,45 @@ To opt in:
    commit, and the marketplace entry gets `ref: dist`.
 4. Point the plugin directory submission at the `dist` branch.
 
-Opting in needs `claude` on PATH, because the release validates the tree with
-`claude plugin validate --strict` before it commits or tags anything.
-`just dogfood` then copies only the listed paths into `dist/plugin/`, so the
-session loads what the branch will hold.
+Opting in needs `claude` on PATH, because the release validates with
+`claude plugin validate --strict`, on the tree at `HEAD` before it commits or
+tags anything, and again on the release commit's tree before it pushes anything.
+A refusal at the second point undoes the release commit and tag, so the same
+command runs again once the cause is fixed. `just dogfood` then copies only the
+listed paths into `dist/plugin/`, so the session loads what the branch will
+hold.
+
+To generate files the plugin ships instead of committing them, give the root
+`justfile` a recipe named `build`. A release then runs `just build`, with no
+arguments, in a copy of the release commit's files:
+
+- It can read every file of the commit, with attributes applied. It cannot read
+  git history or anything git ignores, such as `.venv`, and a submodule is an
+  empty directory. A git command in it finds no repository, and a top-level git
+  backtick in the justfile fails.
+- Only the paths `dist.include` lists ship, and the list is read before the
+  build runs, so editing it there changes nothing. A file the build writes under
+  a listed path ships, even one git ignores, with its execute bit; a file it
+  deletes does not. Everything else it writes is thrown away, and your working
+  tree is not touched.
+- By-products under a listed path ship too, a `__pycache__` for one; remove them
+  in the recipe. A symlink under a listed path is refused.
+- The recipe must be public: `just --summary` does not list a `[private]` one,
+  so it does not count. An alias named `build`, a name that only contains
+  `build` (`build-docs`) or a module's `x::build` does not count either.
+- Its output goes to stderr. A failing build refuses the release, as does a
+  justfile `just` cannot parse, or `just` missing from PATH.
+
+`just dogfood` runs the same recipe in a copy of your working tree instead; see
+[Promoting changes](dogfood.md#promoting-changes).
 
 What each check does:
 
 - **Refuses the release** (no commit, no tag, nothing pushed): a listed path
-  that matches nothing; a symlink or gitlink inside a listed path; no
-  `.claude-plugin/plugin.json`, or one that is not JSON; `claude` missing from
-  PATH or a validation failure; a Markdown reference in the tree whose target
-  the tree does not hold, one `dist:` line each, as
+  that matches nothing once the build has run; a symlink or gitlink inside a
+  listed path; no `.claude-plugin/plugin.json`, or one that is not JSON;
+  `claude` missing from PATH or a validation failure; a Markdown reference in
+  the tree whose target the tree does not hold, one `dist:` line each, as
   [`check-refs`](check-refs.md) reports it; `dist.include` present with
   `dist.sh` not vendored beside `release.sh`, which `just update-plugin-dev`
   fixes.
@@ -57,14 +84,17 @@ What each check does:
   or `.git` component; an empty component; a leading or trailing blank; any of
   `*`, `?`, `[`, `]` or a backslash, since paths are literal; a CRLF file.
 - **Refuses the dogfood sync**, leaving the previous copy: the same bad lines, a
-  listed path missing from the working tree, or `dist.include` present with
-  `dist.sh` missing.
+  listed path missing from the working tree, or with a `build` from its copy
+  once the build has run, a failing build, a justfile `just` cannot parse,
+  `just` missing from PATH, or `dist.include` present with `dist.sh` missing.
 - **Warns and goes on**, saying the plugin goes to directory review rather than
   that it is blocked: more than 512 files; a file over 256 KiB that is not an
   image or a font; a root `README.md` under 40 words; no `LICENSE` file and no
   `license` in `plugin.json`.
 
 A release that stopped partway is finished with `just resume-release`, which
-rebuilds the same dist commit and pushes only what is missing. A `dist-vX.Y.Z`
-tag that already points elsewhere, locally or on origin, is refused and never
-moved, and nothing is pushed.
+takes a `dist` already on origin as it stands, builds one that is missing and
+pushes only what is missing; a resume that fails validation undoes nothing. A
+`dist-vX.Y.Z` tag that already points elsewhere, locally or on origin, is
+refused and never moved, and `dist` is not pushed; `main` and the `vX.Y.Z` tag
+may already be on origin by then.

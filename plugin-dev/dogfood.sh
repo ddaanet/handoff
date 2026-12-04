@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck source-path=SCRIPTDIR  # follow the sourced sibling (needs -x)
 # Dogfood launcher for a plugin that vendors this toolkit. Vendored at
 # <root>/plugin-dev/dogfood.sh; <root> is always found from the script's own
 # location, never from CLAUDE_PROJECT_DIR or a hook payload's cwd (a resumed
@@ -54,8 +55,21 @@ usage() {
 # contents, then `- *` for the rest. A dist.include with no dist.sh beside this
 # script refuses the sync, since copying without the list would ship what the
 # list leaves out.
+#
+# With a dist.include and a public recipe named build in the root's justfile
+# (dist_has_build, asked before any copy is made), the build runs first: the
+# working tree is copied to $work/copy (dist_copy_worktree, which leaves out
+# the ignored paths), `just build` runs there (dist_run_build), and the sync
+# reads that copy instead of the root. The ignored-path excludes belong to the
+# first copy only, so a generated file git ignores is synced. The list is
+# still read from the root, never from the copy, and dist.sh checks each
+# listed path in the copy. That sync compares by content (--checksum), since a
+# build can give new content the old size and mtime. Every refusal, a failed build included, comes before
+# dist/plugin/ is made or touched, and the EXIT trap removes $work whatever the
+# status. The root's justfile is read only with a dist.include, so a plugin
+# without one syncs as before.
 sync_copy() {
-    local root dist status=0 allowlisted=0
+    local root dist status=0 allowlisted=0 src compare=()
     root="$(root_dir && printf x)"
     root="${root%x}"
     require_manifest "$root"
@@ -64,12 +78,25 @@ sync_copy() {
     # Not local: the EXIT trap reads it after sync_copy has returned.
     work="$(mktemp -d "${TMPDIR:-/tmp}/dogfood.XXXXXX")"
     trap 'rm -rf "$work"' EXIT
-    list_ignored "$root" "" >"$work/excludes"
-    printf '%s\0' '.git' '/dist/plugin/' >>"$work/excludes"
+    # dist-build.sh lives beside dist.sh; dist_path, x-shielded.
     dist="$(dist_path && printf x)"
     dist="${dist%x}"
+    # shellcheck source=dist-build.sh
+    source "${dist%/dist.sh}/dist-build.sh"
+    # shellcheck disable=SC2034  # read by dist-build.sh's functions
+    dist_prefix=dogfood
+    src="$root"
+    if [[ -f "$dist" && -f "$root/dist.include" ]] && dist_has_build "$root"; then
+        src="$work/copy"
+        compare=(--checksum)
+        dist_copy_worktree "$root" "$src"
+        dist_run_build "$src"
+        printf '%s\0' '.git' '/dist/plugin/' >"$work/excludes"
+    else
+        dist_source_excludes "$root" "$work/excludes"
+    fi
     if [[ -f "$dist" ]]; then
-        bash "$dist" paths "$root" >"$work/listed" || status=$?
+        bash "$dist" paths "$root" "$src" >"$work/listed" || status=$?
         case "$status" in
             0) allowlisted=1 ;;
             3) ;;
@@ -85,20 +112,21 @@ sync_copy() {
         exit 1
     fi
     if [[ "$allowlisted" == 1 ]]; then
-        filter_rules "$root" >"$work/filters"
+        filter_rules "$src" >"$work/filters"
     fi
     mkdir -p "$root/dist/plugin"
     if [[ "$allowlisted" == 1 ]]; then
-        rsync -a --delete --delete-excluded --from0 --filter=". $work/filters" \
-            "$root/" "$root/dist/plugin/"
+        rsync -a ${compare[@]+"${compare[@]}"} --delete --delete-excluded --from0 --filter=". $work/filters" \
+            "$src/" "$root/dist/plugin/"
     else
         rsync -a --delete --delete-excluded --from0 --exclude-from=- \
-            "$root/" "$root/dist/plugin/" <"$work/excludes"
+            "$src/" "$root/dist/plugin/" <"$work/excludes"
     fi
 }
 
-# filter_rules <root>: print the NUL-delimited filter rules of an allowlisted
-# sync, from $work/excludes and $work/listed. A listed path is literal: dist.sh
+# filter_rules <dir>: print the NUL-delimited filter rules of an allowlisted
+# sync, from $work/excludes and $work/listed, telling file from directory in <dir>,
+# the tree being synced: the root, or the build's copy. A listed path is literal: dist.sh
 # refused glob and escape characters. A symlink is not a directory to rsync, so
 # it takes a file rule even when it names one.
 filter_rules() {
@@ -130,47 +158,6 @@ dist_path() {
         (cd -P -- "${here%?x}" && printf '%s/dist.sh' "$PWD")
 }
 
-# list_ignored <dir> <prefix>: print, NUL-terminated, the untracked ignored
-# entries of the repo at <dir>, then those of each initialised submodule in
-# turn, recursively, each entry as /<prefix><entry>, where <prefix> is <dir>
-# relative to the root with a trailing slash ("" for the root itself). The
-# root's ls-files does not descend into a submodule, whose own ignores would
-# otherwise be copied, and git submodule foreach runs its command under sh,
-# which has no read -d ''. A submodule is a gitlink, mode 160000 in
-# ls-files -s, and is initialised when it holds a .git, file or directory.
-# Each git listing goes to its own scratch file under $work and is read from
-# there, never through a pipe or a process substitution: as a simple command,
-# a git failure ends the script under errexit, which also holds in the
-# recursion, called as a plain statement and never as a condition. Reads use
-# fd 3, since the recursion runs inside the caller's loop. An entry holding
-# * ? [ ] or a backslash, prefix included, ends the script before rsync runs
-# or dist/ is touched: rsync reads the first four as wildcards and a backslash
-# as an escape only when a wildcard is present, so such names are refused
-# rather than escaped.
-list_ignored() {
-    local dir="$1" prefix="$2" ignored staged entry
-    ignored="$(mktemp "$work/ignored.XXXXXX")"
-    staged="$(mktemp "$work/staged.XXXXXX")"
-    git -C "$dir" ls-files -z -o -i --exclude-standard --directory >"$ignored"
-    while IFS= read -r -d '' -u 3 entry; do
-        entry="$prefix$entry"
-        case "$entry" in
-            *'*'* | *'?'* | *'['* | *']'* | *\\*)
-                printf "dogfood: ignored entry '%s' holds a pattern character (* ? [ ] or \\\\); sync refused\n" "$entry" >&2
-                exit 1
-                ;;
-        esac
-        printf '/%s\0' "$entry"
-    done 3<"$ignored"
-    git -C "$dir" ls-files -z -s >"$staged"
-    while IFS= read -r -d '' -u 3 entry; do
-        [[ "${entry%% *}" == 160000 ]] || continue
-        entry="${entry#*$'\t'}"
-        [[ -e "$dir/$entry/.git" ]] || continue
-        list_ignored "$dir/$entry" "$prefix$entry/"
-    done 3<"$staged"
-}
-
 # The copy is regenerated by sync, so an edit into it is lost and never reaches
 # the source. The verdict goes on permissionDecisionReason, worded to read after
 # Claude Code's "PreToolUse:<Tool> hook error:" prefix and offering no way past
@@ -192,9 +179,17 @@ list_ignored() {
 # 2 on a usage or system error, and exit 2 from a PreToolUse hook blocks the
 # tool call. With no jq on PATH the guard stands down in silence rather than
 # fail every edit of the session; the session-start warning is where a missing
-# jq is reported.
+# jq is reported. <root>/<rel> is no editable source when git ignores it in
+# <root>, or when the file is in the copy and not in <root>: the plugin's build
+# recipe generates it, or its source was removed since the copy was made. The
+# additionalContext then says so, names no source and no command, and points the
+# edit at what the recipe generates the file from. Every other denial, a Write
+# of a new file in neither tree included, keeps the source text. The ignore
+# probe is git check-ignore on ./<rel>, the prefix keeping a leading ":" from
+# reading as pathspec magic; a tracked file is never ignored, and a git error
+# counts as not ignored.
 pre_tool() {
-    local root path physical rel copy="dist/plugin"
+    local root path physical rel copy="dist/plugin" ctx
     command -v jq >/dev/null || exit 0
     root="$(root_dir && printf x)"
     root="${root%x}"
@@ -215,12 +210,20 @@ pre_tool() {
         *) exit 0 ;;
     esac
     rel="${physical#"$root/$copy/"}"
-    jq -nc --arg path "$path" --arg src "$root/$rel" --arg copy "$copy" '{
+    ctx="source"
+    if git -C "$root" check-ignore -q -- "./$rel" 2>/dev/null; then
+        ctx="generated"
+    elif [[ -e "$physical" && ! -e "$root/$rel" && ! -L "$root/$rel" ]]; then
+        ctx="generated"
+    fi
+    jq -nc --arg path "$path" --arg src "$root/$rel" --arg copy "$copy" --arg ctx "$ctx" '{
         hookSpecificOutput: {
             hookEventName: "PreToolUse",
             permissionDecision: "deny",
             permissionDecisionReason: ($path + " is in " + $copy + "/, the generated copy of this plugin. Edits to the copy are refused."),
-            additionalContext: ("The source of " + $path + " is " + $src + ". Make the edit there.")
+            additionalContext: (if $ctx == "generated"
+                then $path + " is in the generated copy, and " + $src + " is not its source: the build recipe of the plugin generates the file, or its source was removed since the copy was made. The edit belongs in what the recipe generates it from."
+                else "The source of " + $path + " is " + $src + ". Make the edit there." end)
         },
         systemMessage: ("dogfood: blocked an edit into " + $copy + "/ — the generated copy")
     }' || exit 1
