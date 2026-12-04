@@ -31,5 +31,22 @@ which lets you link a file before adding it, and the release refuses it until it
 is committed. `plugin-dev/check-refs.sh --shipped <path>...` checks against the
 given paths instead of `dist.include`.
 
+With a `dist.include` and a public `build` recipe in the root `justfile`
+(`just --summary` must list it: a `[private]` recipe does not count), the run
+first copies the working tree to a scratch directory and runs `just build`
+there, as the release does, so a path only the build creates can be listed and
+linked to. The paths `dist.include` lists are then taken from that copy, because
+`precommit` judges what the release ships: a file the build generates or changes
+there is read as the build left it, and one it deletes is no longer a target. A
+link the build breaks is reported at its line in the built file, which may not
+be its line in yours. Everything else is read from your working tree, and what
+the build does outside the listed paths does not count. The copy leaves out what
+git ignores, and the scratch directory is removed on every exit. This is a full
+build on every `precommit`, cached or not, since `check-refs` runs ahead of the
+gate's cache: keep the recipe fast. A failing build, a `justfile` that does not
+parse, and no `just` or no `rsync` on PATH fail the check. So does an ignored
+path whose name holds `*`, `?`, `[`, `]` or a backslash, naming that path. With
+`--shipped`, or no `dist.include`, no build runs.
+
 Each broken reference is one line on stderr, `docs/a.md:12: target — reason`,
 and the exit is 1. A pass prints one line with the counts.

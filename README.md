@@ -24,18 +24,21 @@ dotfiles).
   completes a release that landed only partially — a rejected push, a failed
   `gh` call — by probing what already happened and doing only what is missing.
   It is a no-op that says so when everything already landed. Its steps live in
-  six `release-*.sh` files beside it, which it sources; they are not run on
+  seven `release-*.sh` files beside it, which it sources; they are not run on
   their own.
 - **`dist.sh`** — the dist branch's script, used by `release.sh` and
   `dogfood.sh`. It reads `dist.include` and builds, checks, validates and
   commits the tree holding only the listed paths. Not opted in, it does nothing.
-  See [The dist branch](#the-dist-branch).
+  A plugin whose root `justfile` has a public `build` recipe has it run in a
+  copy of the commit first, and `dist.sh` sources `dist-build.sh` beside it to
+  do so; see [The dist branch](#the-dist-branch).
 - **`check-refs.sh`** — refuses a Markdown link whose target is missing, and,
   with a `dist.include`, one from a shipped file to an unshipped one. Run from
-  `precommit`; the dist build runs it again on the tree it builds. Its parser
-  lives in `check-refs-parse.sh` beside it, which it sources, as it does
-  `exempt-list.sh`, the reader of its exempt list that `check-size.sh` shares.
-  See [Reference check](#reference-check).
+  `precommit`, where a `build` recipe runs in a copy first; the dist build runs
+  it again on the tree it builds. It sources three files beside it:
+  `check-refs-parse.sh`, its parser; `exempt-list.sh`, the reader of its exempt
+  list that `check-size.sh` shares; and `dist-build.sh`, which makes that copy
+  and runs the build. See [Reference check](#reference-check).
 - **`check-version.sh`** — compares `plugin.json`'s version against the plugin's
   `marketplace.json` entry. Exposed as `just check-version` and run as a
   `release` pre-flight, so a release refuses to start on top of a previous one
@@ -49,9 +52,13 @@ dotfiles).
 - **`dogfood.sh`** — the dogfood launcher's script, with three subcommands.
   `sync` mirrors the plugin tree (only the `dist.include` paths, where the
   plugin has one), minus git-ignored paths (a submodule's own ignores included)
-  and `.git`, into `dist/plugin/`. `pre-tool` is the `PreToolUse` hook that
-  refuses edits into that copy, and `session-start` the `SessionStart` hook that
-  warns when a session does not load it. See [Dogfooding](#dogfooding).
+  and `.git`, into `dist/plugin/`; it sources `dist-build.sh` beside it, which
+  lists the ignored paths. With a `dist.include` and a public `build` recipe, it
+  runs the build in a scratch copy first and syncs what that generates, ignored
+  or not; see [Promoting changes](manual/dogfood.md#promoting-changes).
+  `pre-tool` is the `PreToolUse` hook that refuses edits into that copy, and
+  `session-start` the `SessionStart` hook that warns when a session does not
+  load it. See [Dogfooding](#dogfooding).
 - **`bin/claude`** — the dogfood shim. First on PATH, it points
   `CLAUDE_CODE_PLUGIN_DIRS` at `dist/plugin/`, appends the copy's `bin/` to
   PATH, and execs the next `claude` on PATH. It never syncs, and sets both

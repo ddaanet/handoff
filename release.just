@@ -47,7 +47,9 @@
 # If a release dies partway — a rejected push, a `gh` failure — the plugin is
 # left tagged at the new version with a stale marketplace entry. `just
 # resume-release` completes it: it pushes whatever is missing and is a no-op
-# when everything already landed.
+# when everything already landed. A plugin with a dist.include is the exception:
+# a refused dist tree, before anything is pushed, undoes the release commit and
+# tag in `release`, so the same command runs again.
 #
 # `check-version` reports whether plugin.json and the marketplace entry agree.
 # It skips non-fatally when MARKETPLACE_DIR is unset, the marketplace repo
