@@ -199,9 +199,10 @@ pytest runs off a uv-managed venv that direnv activates (`.envrc` exports
 - The `justfile` lists each gate's inputs: a new component directory the
   plugin validator reads (`agents/`, `commands/`) goes into `check-plugin`'s.
 - `just validate-plugin` — `claude plugin validate --strict --json`, failing
-  on any error or warning except two that cannot be fixed: the root
-  `CLAUDE.md` "not loaded as project context" warning, and the invalid-JSON
-  error for an empty root `.mcp.json` the command sandbox creates.
+  on any error or warning except three that cannot be fixed: the root
+  `CLAUDE.md` "not loaded as project context" warning, the "claude.ai refuses"
+  warning for `bin/`, and the invalid-JSON error for an empty root `.mcp.json`
+  the command sandbox creates.
 - `just mod-smoke` — a live `claude -p` smoke test, deselected from
   `precommit`; run it when the mod, a loader or the sentinel's shape changes.
 - `just hook-test` — `bats tests/*.bats` alone; `just py-test` — `pytest`.

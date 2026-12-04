@@ -2,7 +2,7 @@
 # shellcheck source-path=SCRIPTDIR source=checkpoint-helpers.bash
 source "$BATS_TEST_DIRNAME/checkpoint-helpers.bash"
 
-# Tests for the justfile's `validate-plugin` recipe: the two exceptions to
+# Tests for the justfile's `validate-plugin` recipe: the three exceptions to
 # `claude plugin validate --strict` and the scoping of each to the entry it
 # names. The rest of the bash-side neighbors of the checkpoint channel are in
 # tests/inject-checkpoint-root.bats and tests/bin-commands.bats; the helpers
@@ -11,7 +11,7 @@ source "$BATS_TEST_DIRNAME/checkpoint-helpers.bash"
 # Run with: bats tests/validate-plugin.bats   (from plugin root)
 
 # ==========================================================================
-# justfile validate-plugin — the two exceptions to `claude plugin validate
+# justfile validate-plugin — the three exceptions to `claude plugin validate
 # --strict` are scoped to the entry (file) they name. `claude` is a stub on
 # PATH that prints a fixture and ignores its arguments, so the recipe's jq
 # gate is the only thing under test; the fixture's `file` paths are absolute
@@ -26,12 +26,15 @@ validate_entry() {
          | .[$list] = [{path:$path, message:$msg, code:null}]'
 }
 
-# The validator's own wording for the two findings.
+# The validator's own wording for the three findings.
 mcp_syntax_entry() {
     validate_entry "$1" json 'Invalid JSON syntax: JSON Parse error: Unexpected EOF. The plugin loader logs this at debug level and loads no servers from the file.'
 }
 claude_md_entry() {
     validate_entry "$1" root 'CLAUDE.md at the plugin root is not loaded as project context. To ship context with your plugin, use a skill (skills/<name>/SKILL.md) instead.' warnings
+}
+bin_entry() {
+    validate_entry "$1" bin 'claude.ai refuses a plugin with files in its bin/ folder, though Claude Code loads it. To publish there, move the files to another folder and run them by path.' warnings
 }
 
 # physical_dir <path> — make the directory and print its physical path. The
@@ -115,5 +118,23 @@ STUB
     root="$(physical_dir "$BATS_TEST_TMPDIR/plugin")"; : > "$root/.mcp.json"
     validate_run "$root" "$(claude_md_entry "$root/CLAUDE.md")" \
         "$(validate_entry "$root/.mcp.json" servers 'bad server')"
+    [ "$status" -ne 0 ]
+}
+
+@test "validate-plugin: the claude.ai warning on the root bin/ passes beside the CLAUDE.md one" {
+    root="$(physical_dir "$BATS_TEST_TMPDIR/plugin")"
+    validate_run "$root" "$(claude_md_entry "$root/CLAUDE.md")" "$(bin_entry "$root/bin")"
+    [ "$status" -eq 0 ]
+}
+
+@test "validate-plugin: the claude.ai warning on another entry's file fails" {
+    root="$(physical_dir "$BATS_TEST_TMPDIR/plugin")"
+    validate_run "$root" "$(bin_entry "$root/skills/x/bin")"
+    [ "$status" -ne 0 ]
+}
+
+@test "validate-plugin: another warning on the root bin/ fails" {
+    root="$(physical_dir "$BATS_TEST_TMPDIR/plugin")"
+    validate_run "$root" "$(validate_entry "$root/bin" bin 'some other warning' warnings)"
     [ "$status" -ne 0 ]
 }

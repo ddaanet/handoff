@@ -87,10 +87,12 @@ sync-checkpoint:
     done
     echo "sync-checkpoint: copied ${#mods[@]} modules into $skills skills"
 
-# `claude plugin validate --strict`, minus two findings that cannot be fixed,
+# `claude plugin validate --strict`, minus three findings that cannot be fixed,
 # each dropped only on the entry whose `file` is the one it belongs to: the
 # warning that the repo-root CLAUDE.md is not loaded (it is this repo's own
-# agent instructions, not context the plugin ships), and the invalid-JSON error
+# agent instructions, not context the plugin ships), the warning that claude.ai
+# refuses a plugin with a bin/ (its directory refuses this one for its hooks and
+# mod too, so the plugin is not published there), and the invalid-JSON error
 # for an empty root .mcp.json, which the command sandbox creates as a placeholder
 # and which is gitignored. That one is dropped only while the file is empty. The
 # same finding on any other file, and any other error or warning, fails the
@@ -108,7 +110,10 @@ validate-plugin:
               and (.message | startswith("Invalid JSON syntax"))) | not)),
           (.warnings[] | select(
             ($file == $root + "/CLAUDE.md" and .path == "root"
-              and (.message | startswith("CLAUDE.md at the plugin root"))) | not))
+              and (.message | startswith("CLAUDE.md at the plugin root"))) | not)
+            | select(
+            ($file == $root + "/bin" and .path == "bin"
+              and (.message | startswith("claude.ai refuses a plugin with files in its bin/"))) | not))
       ) | length == 0' > /dev/null
 
 # Gate the imported `release` recipe depends on
