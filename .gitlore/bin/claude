@@ -3,33 +3,51 @@
 # native auto-memory lands in the gitlore submodule. Identical in both placements;
 # see docs/references/memory-redirect.md in the gitlore repository.
 
-# real claude = next `claude` on PATH after stripping my own dir
-unset CDPATH   # else `cd` may echo the target, corrupting the capture below
-self=$(cd "$(dirname "$0")" && pwd -P)
-# Every entry is resolved to the same physical form as $self before the
-# comparison, because a strip that matches raw spellings leaves my own
-# directory on PATH and the exec below then re-enters this script with no exit.
-# A `//`, a trailing `/`, a `..` and a symlinked duplicate all spell one
-# directory two ways, and macOS `$TMPDIR` ends in `/`, so every path built from
-# it carries the first of those. `[ -d ]` first: a PATH entry naming a
-# directory that does not exist is ordinary, and `cd` would report it.
-newpath=
-oldifs=$IFS
-IFS=:
-for d in $PATH; do
-  if [ -d "$d" ]; then n=$(cd "$d" && pwd -P); else n=$d; fi
-  [ "$n" = "$self" ] || newpath="${newpath:+$newpath:}$d"
+# real claude = next `claude` on PATH once my own directory is off it. The
+# shortened PATH is exported, so whatever runs next, another copy of this shim or
+# any other `claude` wrapper, cannot hand the launch back to this copy.
+# Entries are compared in physical form: a `//`, a trailing `/`, a `..`, a symlink
+# or a relative entry spells one directory two ways, and an entry left on PATH
+# brings the launch back here forever. An exported CDPATH would add a line to what
+# the subshell prints for a relative entry.
+physical() { (unset CDPATH; cd -- "$1" && pwd -P); }
+case "$0" in */*) self=$(physical "${0%/*}/") ;; *) self=$(physical .) ;; esac
+real=
+path=
+rest=$PATH:
+while [ -n "$rest" ]; do
+  d=${rest%%:*}
+  rest=${rest#*:}
+  # `-x …/.` is true only of a directory `cd` can enter; an empty entry is `.`
+  if [ -x "${d:-.}/." ] && [ "$(physical "${d:-.}/.")" = "$self" ]; then continue; fi
+  path=$path:$d
+  # An empty entry stays on PATH but names `/claude` here, not the launch
+  # directory a shell would search, because a checkout controls that one.
+  if [ -z "$real" ] && [ -f "$d/claude" ] && [ -x "$d/claude" ]; then real=$d/claude; fi
 done
-IFS=$oldifs
-# Residual: a SECOND copy of this shim, in a directory of its own, is not
-# something the strip can see, and exec'ing it loops forever. The installer
-# places one, and no sentinel distinguishes that re-entry from an ordinary
-# nested `claude` inside a session, so it is left uncovered rather than
-# half-covered.
-real=$(PATH="$newpath" command -v claude) || { echo "gitlore: real claude not found" >&2; exit 127; }
+[ -n "$real" ] || { echo "gitlore: real claude not found" >&2; exit 127; }
+export PATH="${path#:}"
 
-# already injected upstream? pass through (composability, anti-double-inject, anti-recursion)
+# already injected upstream, by another copy in this launch or by the launch of
+# the session this one runs in? pass through (anti-double-inject)
 [ -n "$GITLORE_LAUNCHED" ] && exec "$real" "$@"
+
+rc=   # the Remote Control verb, when this launch is one
+case "${1-}" in
+  # A verb Claude Code dispatches only as its first argument, opening no session
+  # to redirect: a `--settings` ahead of it breaks it (`plugin test` exits 1). The
+  # sentinel stays unset: it says a launch was redirected, and `SessionStart` warns
+  # without it. `agents` is not here: it applies `--settings` to the sessions it
+  # dispatches.
+  plugin|plugins|attach|logs|stop|kill|rm|respawn|daemon) exec "$real" "$@" ;;
+  # Remote Control takes `--settings` only after its verb and only as a file. One
+  # the user passes is left alone, with no redirect and so no sentinel.
+  remote-control|rc|remote|sync|bridge)
+    rc=$1
+    for a in "$@"; do
+      case "$a" in --settings|--settings=*) exec "$real" "$@" ;; esac
+    done ;;
+esac
 
 # in a gitlore-enabled repo? cheap git checks first, so jq only runs for actual gitlore repos
 # Redirects kept deliberately in this file: the shim wraps EVERY `claude`
@@ -117,6 +135,23 @@ $entry
 EOF
 [ -n "$gitlink" ] || refuse "is not a submodule gitlink in the index" "$@"
 
-json=$(jq -nc --arg p "$root/$mempath" '{autoMemoryDirectory:$p}')
+# The sentinel also rides the settings: a background session takes its
+# environment from the daemon, not from this launch, but keeps its `--settings`.
+json=$(jq -nc --arg p "$root/$mempath" '{autoMemoryDirectory:$p,env:{GITLORE_LAUNCHED:"1"}}')
+if [ -n "$rc" ]; then
+  # A running server starts no session once this file's path or content differs
+  # from what it read at start: the path is fixed per worktree, the content
+  # depends on nothing else, and the rename never shows a partial file.
+  file=$(git -C "$root" rev-parse --absolute-git-dir)/gitlore-launch-settings.json
+  if ! { printf '%s\n' "$json" > "$file.$$" && mv -f "$file.$$" "$file"; }; then
+    rm -f "$file.$$"
+    printf 'gitlore: cannot write the settings file Remote Control needs; launching claude without the memory redirect\n' >&2
+    exec "$real" "$@"
+  fi
+  shift
+  set -- "$rc" --settings "$file" "$@"
+else
+  set -- --settings "$json" "$@"
+fi
 export GITLORE_LAUNCHED=1
-exec "$real" --settings "$json" "$@"
+exec "$real" "$@"
