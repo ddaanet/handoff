@@ -379,8 +379,8 @@ def test_a_foreign_owned_git_root_is_no_root(
 def test_a_foreign_git_is_skipped_for_an_owned_one_above(
     hook: ModuleType, project: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The search continues upward past a foreign `.git`; the root it settles on
-    must itself be owned, and here the whole tree is the fake foreigner's."""
+    """The search continues upward past a foreign `.git`: only `inner/.git` is
+    foreign here, so the search settles on the owned `project`."""
     assert_no_markers_above(project)
     (project / ".git").mkdir()
     inner = project / "inner"

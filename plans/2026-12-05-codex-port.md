@@ -63,12 +63,14 @@ Committed, under `codex-plugin/`:
   > directory, `cwd` included, holding `.git`, file or directory): it returns
   > the first such directory from `cwd` up to G inclusive, G at the latest.
   > With no G it considers `cwd` alone, and prints nothing when `cwd` holds
-  > neither file. An unbounded walk outside a repository climbs into shared
-  > directories (`/tmp`, `/`), where a TASK.md another user planted would be
-  > injected into the agent's context. A `.git` counts only when the current
-  > user owns it, and the root the hook settles on must be owned by the current
-  > user, git's own `safe.directory` check, so a `.git` planted in a shared
-  > ancestor makes no root. The rest of the bullet stands: the
+  > neither file. The walk is bounded at the nearest `.git` the current
+  > user owns; a `.git` owned by someone else is skipped and the search
+  > continues up, a stricter variant of git's `safe.directory` rule, where
+  > git refuses instead. Between `cwd` and that root it settles on the
+  > first directory holding a regular TASK.md or TODO.md (it does not test
+  > `.git` there), else on the root. The settled directory must be owned
+  > by the current user, else nothing is printed; the two files' own
+  > ownership is not checked. The rest of the bullet stands: the
   > frame's shape, the output and no fitting.
 - `_checkpoint_host.py`: the Codex value of the host seam below.
 
