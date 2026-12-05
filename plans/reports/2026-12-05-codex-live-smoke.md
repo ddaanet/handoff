@@ -1,0 +1,194 @@
+# Codex port: live smoke (plan step 5)
+
+2026-12-05, `codex-cli 0.163.0`, HEAD `f8aecb9` on `dev`. Plan:
+`plans/2026-12-05-codex-port.md`, step 5.
+
+## Setup
+
+- **Tree.** `just dogfood` (run unsandboxed, it writes `dist/`) ran
+  `python3 scripts/build_codex.py`; `dist/plugin/codex-plugin/` held
+  `.codex-plugin/`, `hooks/` and the four `skills/` directories, the three
+  checkpoint skills each with `checkpoint.py` and its four modules.
+- **Isolated home.** `CODEX_HOME=/tmp/claude-1000/cxsmoke/home`, holding a
+  copy of `~/.codex/auth.json` and nothing else from `~/.codex`, which was
+  only read. No `config.toml` model setting, so Codex's default model ran:
+  the rollouts record `"model":"gpt-6.1-terra"` throughout.
+- **Marketplace.** `/tmp/claude-1000/cxsmoke/mkt/.agents/plugins/marketplace.json`
+  naming `smokemkt` with one `local` entry, `./plugins/autodrive-handoff`, a
+  copy of the dist tree.
+  - `codex plugin marketplace add /tmp/claude-1000/cxsmoke/mkt`:
+    "Added marketplace `smokemkt`".
+  - `codex plugin add autodrive-handoff@smokemkt`: "Installed plugin root:
+    …/home/plugins/cache/smokemkt/autodrive-handoff/0.25.0".
+  - Both printed "WARNING: proceeding, even though we could not create PATH
+    aliases: Refusing to create helper binaries under temporary dir", which
+    comes from the scratch home sitting under `/tmp`.
+- **Hook trust.** Over `codex app-server` (stdio), `hooks/list` gave
+  `autodrive-handoff@smokemkt:hooks/hooks.json:session_start:0:0`, matcher
+  `startup|clear|compact`, `"trustStatus": "untrusted"`, and
+  `currentHash` `sha256:b19b49e9…4ede`. With that hash written as
+  `[hooks.state."…"] trusted_hash` in the home's `config.toml`, the same call
+  gave `"trustStatus":"trusted"`, with no warnings and no errors.
+- **Scratch repo.** `/tmp/claude-1000/cxsmoke/scratch`, `git init` with one
+  commit, no `TASK.md`/`TODO.md`.
+- **Driver.** A Python client spoke JSON-RPC to `codex app-server`:
+  `thread/start` (`approvalPolicy: never`, `sandbox: workspace-write`,
+  `sessionStartSource`), `turn/start`, `thread/compact/start`,
+  `thread/resume`. It logged `hook/completed` (whose `entries` carry the
+  hook's context text) and `item/completed`. It ran unsandboxed: the model
+  needs the network, and Codex's own bubblewrap cannot create user namespaces
+  inside the Claude Code sandbox ("Codex's Linux sandbox uses bubblewrap and
+  needs access to create user namespaces").
+- **Model turns.** Eight in all, plus three compactions: four for checks 1
+  to 3, two re-proving the hook's source (the QUAGGAMARK turn and the
+  trivial `clear` turn of thread C), and two for check 4.
+
+## Check 1: handoff writes both files and ends on `/clear` then `/rename`
+
+**Pass.**
+
+- **Run.** Thread A, `sessionStartSource: "startup"`, one turn: a few lines
+  of task context (a `--verbose` flag for a `greet.py`, the next action, two
+  later steps, one open decision), then `$autodrive-handoff:handoff`.
+- **Startup hook.** The `startup` SessionStart ran and returned no context
+  (`hook/completed … completed []`), since neither file existed yet.
+- **The checkpoint call.** The model ran the skill's copy by absolute path:
+  `python3 …/autodrive-handoff/0.25.0/skills/handoff/checkpoint.py <<'JSON'`.
+  The payload was `"skill": "handoff"`, `"commit": "without-commit"`,
+  `"rename": "Add Verbose Flag to Greet CLI"`, plus `task` and `todo`. It
+  exited 0 and printed:
+
+  > Once everything above is done, end on one line:
+  > Written — type `/clear`, then `/rename Add Verbose Flag to Greet CLI`, when you are ready; the fresh session reads TASK.md and TODO.md first.
+
+- **The reply.** The model's final message was that line verbatim.
+- **The files.** `TASK.md` was "## Current task … First, write greet.py using
+  argparse." `TODO.md` held `## Open decisions` with the stderr/stdout item,
+  and `## Remaining` with "Add tests/test_greet.py." and "Update README.md.".
+
+## Check 2: a new thread with `sessionStartSource: "clear"` gets the frame
+
+**Pass.**
+
+- **Run.** Thread B, in the same scratch repo, `sessionStartSource:
+  "clear"`, one turn asking for the current task and the frame's first line,
+  with no tool use.
+- **The hook's context.** `hook/completed` for the plugin hook carried the
+  entry `{"kind": "context", "text": "# Task — 2026-12-05 11:31:31
+  +0100\n\n## Current task\n\nAdd a --verbose flag … ## Open decisions … ##
+  Remaining …"}`.
+- **The reply.** "Current task: Add a `--verbose` flag to the `greet.py` CLI;
+  first, write `greet.py` using argparse. First task-frame line: “# Task —
+  2026-12-05 11:31:31 +0100”".
+- **The source.** In the check 4 run a user-level SessionStart logger (below)
+  was added and the same check was repeated as thread C: a `clear` thread in
+  this scratch repo with one trivial turn. The logger recorded
+  `{"session_id": "01a245c4-2068-…", "source": "clear", …}`, and the plugin
+  hook's context in that thread was again the frame.
+
+## Check 3: precompact ends on the bare `/compact`; the turn after a compaction gets the frame with source `compact`
+
+**Pass.**
+
+- **Precompact.** In thread B the turn was `$autodrive-handoff:precompact`.
+  The checkpoint ran with `"skill": "precompact"` and exited 0. It printed:
+
+  > Once everything above is done, end on one line, the command the user types to compact:
+  > `/compact`
+
+  The model's final message was `` `/compact` `` alone.
+- **After the compaction.** `thread/compact/start` on thread B ran a
+  `contextCompaction` turn.
+  - **The marker.** A line `- ZEBRAMARK: appended on disk after the
+    compaction.` was then appended to `TODO.md`, so the frame could only
+    carry it if the hook re-read the file after the compaction.
+  - **The next turn.** Its plugin `hook/completed` context ended "…- Update
+    README.md.\n\n- ZEBRAMARK: appended on disk after the compaction.\n", and
+    the model quoted that line back.
+- **The source.** The client had been restarted between the compaction turn
+  and this one, with `thread/resume`, so the run was repeated in a single
+  process. A user-level `$CODEX_HOME/hooks.json` SessionStart hook logged
+  `source` from stdin; it was trusted by its own `trusted_hash`. The repeat
+  was resume, `thread/compact/start`, the marker renamed to QUAGGAMARK on
+  disk, then one turn.
+  - **What the logger saw.** Two SessionStarts for thread B, `"source":
+    "resume"` then `"source": "compact"`. The plugin hook ran once (three
+    `hook/started` in all: the logger twice, the plugin once), since its
+    matcher excludes `resume`.
+  - **What the plugin returned.** Its context ended "- QUAGGAMARK: appended
+    on disk after the compaction.", which the model quoted.
+- **Not observed.** A `thread/compacted` notification never came: the
+  compaction shows up only as a turn holding a `contextCompaction` item.
+
+## Check 4: `gitlore:commit` through the by-path helper fallback on a dirty memory store
+
+**Fail at the commit step.** The by-path fallback resolved and ran. The
+commit did not land: Codex's default `workspace-write` sandbox mounts the
+project's `.git` read-only. The retry with that sandbox lifted was not run.
+
+- **Setup.**
+  - gitlore 0.17.0 was copied from the Claude plugin cache and served by a
+    Claude-format marketplace (`glmkt`). `codex plugin add gitlore@glmkt`
+    installed it at `…/plugins/cache/glmkt/gitlore/1.0.0`.
+  - The scratch repo `/tmp/claude-1000/cxsmoke/scratch2` held a submodule
+    named `gitlore-memory` at `memory/`. It was made dirty with a new
+    `test-runner.md` and an index line in `MEMORY.md`.
+  - A hand run of `bin/gitlore-commit` on a copy of this repo, outside
+    Codex, committed cleanly ("Record the test runner"; `M  memory` staged in
+    the parent).
+- **Turn 1** (thread D, `startup`): context, then
+  `$autodrive-handoff:handoff`.
+  - **The checkpoint's output.** It printed the memory directive first:
+    "gitlore memory has uncommitted changes:\n\n M MEMORY.md\n?? test-runner.md\n\nCommit them through the gitlore:commit skill: invoke it before drafting a summary, and follow it."
+    The closing line followed it: "Written — type `/clear`, then `/rename
+    Wire CI Workflow`, …".
+  - **What the model did.** It read the installed
+    `…/glmkt/gitlore/1.0.0/skills/commit/SKILL.md` and `memory-writing`, ran
+    `git -C memory diff`, and drafted a `== memory ==` summary. It ended the
+    turn asking for approval.
+  - **A deviation.** In that same reply, after the approval question, it
+    also printed the `/clear`/`/rename` closing line. The design expects that
+    line only in the reply after the approval.
+- **Turn 2**: "Approved, commit it."
+  - **The fallback held.** The model ran the helper by its absolute path,
+    `…/plugins/cache/glmkt/gitlore/1.0.0/bin/gitlore-commit <<'EOF' == memory == …`,
+    from the repo root, as the skill directs when the "memory store is at"
+    line is missing. gitlore's hooks do not load under Codex, so that line
+    is never there.
+  - **The commit failed.** Exit 1 with "fatal: Unable to create
+    '/tmp/claude-1000/cxsmoke/scratch2/.git/modules/gitlore-memory/index.lock':
+    Read-only file system".
+  - **Why.** The `codex-linux-sandbox` permission profile, seen in a `ps` the
+    model ran, grants `scratch2` write but lists `{"path":
+    "…/scratch2/.git", "access": "read"}`.
+  - **The model's report.** Its final message said the command "did not
+    return a result during the tool call". That is wrong: it had exited 1.
+  - **The tree after.** `git -C memory log` showed only `init`, and the
+    store was still dirty.
+- **Retry not run.** A third turn resuming the thread with `sandbox:
+  "danger-full-access"` was refused by the Claude Code auto-mode classifier
+  ("Undermining Oversight"). Whether the whole path commits under a writable
+  `.git` is shown only by the hand run above.
+
+## Defects
+
+None in this repository blocked a check. Findings for the port:
+
+1. **Codex's default sandbox blocks gitlore's commit.** Under
+   `workspace-write` a Codex agent cannot write the project's `.git`, which
+   includes `.git/modules/…`. So the `gitlore:commit` step that the memory
+   directive sends the agent to cannot succeed. The same holds for any commit
+   act under `with-commit`. The design node's Codex section is silent on
+   this. Two remedies are open: the user approves an escalation or runs
+   Codex with a writable `.git`, or the directive tells the agent the commit
+   needs one. This is a design question, not a fix taken here.
+2. **The closing line came early.** The model printed it alongside the
+   approval request rather than after the approval (one observation, model
+   `gpt-6.1-terra`).
+
+## Cleanup
+
+`/tmp/claude-1000/cxsmoke/` was deleted whole after this report was written:
+the isolated `CODEX_HOME` with its `auth.json` copy, both marketplaces, both
+scratch repos, the memory remote, the driver and the logs. `~/.codex` was
+read for `auth.json` only.
