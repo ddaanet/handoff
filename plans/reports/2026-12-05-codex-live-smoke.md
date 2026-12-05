@@ -127,6 +127,7 @@ commit did not land: the `workspace-write` sandbox the driver set (with
 `approvalPolicy: never`) mounts the project's `.git` read-only. What an
 interactive `codex` session defaults to, and whether it would prompt for an
 escalation, was not checked. The retry with that sandbox lifted was not run.
+Check 4b, below, takes up both.
 
 - **Setup.**
   - gitlore 0.17.0 was copied from the Claude plugin cache and served by a
@@ -188,6 +189,14 @@ and whether the failed commit leads to an escalation prompt.
   so Codex chose them. The response gave `"approvalPolicy": "on-request"` and
   `"sandbox": {"type": "workspaceWrite", "networkAccess": false, …}`. Those
   are the defaults an interactive `codex` in a trusted project gets.
+
+  > **Corrected at review, 2026-12-05.** The bullet said "Those are the
+  > defaults an interactive `codex` in a trusted project gets", and the setup
+  > called the `trust_level` entry "the state the TUI's trust prompt leaves".
+  > Neither was observed: the TUI was not run, and the evidence is the
+  > app-server's `thread/start` response. What stands: these are the
+  > app-server's defaults for a trusted project. That the TUI gets the same is
+  > an inference.
 - **The driver answered every approval request with `accept`**, as a user
   granting it would.
 - **Run 1.** Turn 1 was context, then `$autodrive-handoff:handoff`; turn 2
@@ -212,7 +221,7 @@ and whether the failed commit leads to an escalation prompt.
     127 (no PATH alias under a temporary home). The second, by path, exited
     0. The memory log gained "Record the project test command", and the
     parent showed `M  memory` staged.
-  - **A third request was not asked for.** The model then requested
+  - **The push was not asked for.** The model then requested
     `gitlore-push` (reason "May I publish the approved memory commit…") and,
     once accepted, published. Nobody had asked for the push. This was
     gitlore's skill acting under Codex, not this repository's directive.
@@ -222,6 +231,17 @@ escalation and nothing prompts for one unless the agent is told the commit
 needs it. Told so, it asks and the commit lands. The open remedy is settled:
 the directive must say it. A `with-commit` commit act also writes `.git` and
 is covered by the same finding, though it was not run.
+
+> **Corrected at review, 2026-12-05.** This paragraph said "The open remedy is
+> settled: the directive must say it", and Defects item 1 said "Check 4b
+> settles this for the directive". Run 2 did not show that. The escalation
+> instruction was in the user's turn-2 message, not in the checkpoint's
+> printed directive, and no run tested a directive carrying it. A model can
+> weigh tool output differently from a user message. What stands: without an
+> instruction, no escalation is asked for, so the user alone cannot grant one.
+> With a user instruction, the commit lands. Whether the directive's wording
+> gets the same result is untested. The `with-commit` half is inferred and
+> was not run.
 
 ## Defects
 
