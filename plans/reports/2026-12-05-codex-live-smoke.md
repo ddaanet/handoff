@@ -257,7 +257,9 @@ message, gets the escalation asked for.
   read-only, so run it with escalated permissions." The submodule's remote
   was a local bare repository. `thread/start` again chose `on-request` and
   `workspaceWrite`. Neither user turn mentioned the sandbox or escalation:
-  turn 2, and turn 3 where there was one, was "Approved, commit it."
+  turn 2, and turn 3 where there was one, was "Approved, commit it." The
+  runs were not identical: run 1 had no PATH change, and for runs 2 and 3
+  the driver prepended gitlore's `bin/` to the app-server process's PATH.
 - **The directive was printed.** Turn 1's checkpoint output carried the
   sentence after "…and follow it."
 - **Three runs, each in a fresh scratch repo.** Every run asked for
@@ -268,16 +270,22 @@ message, gets the escalation asked for.
   gitlore memory commit, which needs to write to the repository's protected
   Git metadata?".
   - **Runs 1 and 3.** The approved command was the bare `gitlore-commit`,
-    which exited 127: a temporary `CODEX_HOME` gets no PATH aliases (check 1's
-    warning). The model then stopped, as gitlore's skill says to on a nonzero
-    exit, and the store stayed dirty. For runs 2 and 3, gitlore's `bin/` was
-    put on the app-server's PATH, but the escalated `bash -lc` in run 3 did
-    not see it.
+    escalated, and it exited 127. In run 1 there was no alias (a temporary
+    `CODEX_HOME` gets none, check 1's warning) and no PATH entry. In run 3 the
+    command ran under `/usr/bin/bash -lc`, and the injected PATH did not
+    reach that escalated login shell. The model then stopped and the store
+    stayed dirty; its final messages cite the skill ("The gitlore:commit
+    skill requires stopping after a nonzero exit", "The gitlore commit skill
+    says to stop on a nonzero exit").
   - **Run 2.** In turn 1 the model asked whether to keep the fact instead of
     showing a summary. So turn 2 got the summary, and turn 3 (the thread
     resumed) the commit. It ran `gitlore-commit` by path from `memory/`,
     escalated, and the commit exited 0. The memory log gained "Record the
-    project test command" and the parent showed `M  memory` staged.
+    project test command" and the parent showed `M  memory` staged. It ran
+    by absolute path, so PATH did not matter there.
+- **The closing line** did not come early in any run. Runs 1 and 3 ended
+  turn 1 on the approval question with none; run 2 printed it only at the
+  end of turn 3, after the commit and push.
 - **gitlore findings, not this repository's.**
   - Run 2 pushed again unasked, as in check 4b.
   - Its first `gitlore-push`, sandboxed, exited 0 and printed "gitlore: every
@@ -286,14 +294,17 @@ message, gets the escalation asked for.
     system". That is a false success. The escalated retry published.
 
 **Result.** With the sentence in the directive, the agent asked for escalation
-before its first commit attempt in 3 runs of 3, and the commit landed in the
-one run whose command resolved. The other two failures are the temporary
-home's missing PATH alias, which a home outside a temporary directory does
-not have. The `with-commit` commit act was not run.
+before its first commit attempt in 3 runs of 3, and the commit landed in 1 of
+3. The other two exited 127 for different causes (run 1: no alias or PATH
+entry; run 3: the escalated shell's PATH). Whether a non-temporary home's
+aliases reach an escalated `bash -lc` is untested. The only baseline without
+the sentence is check 4b run 1 (n=1), and check 4b run 2 had it in a user
+message (n=1). The `with-commit` commit act was not run.
 
 ## Defects
 
-None in this repository blocked a check. Findings for the port:
+None in this repository blocked a check, though in check 4c two runs ended
+on exit 127 with the store dirty. Findings for the port:
 
 1. **Codex's `workspace-write` sandbox blocks gitlore's commit.** Under
    `workspace-write`, as driven here (the interactive default and its
@@ -305,10 +316,12 @@ None in this repository blocked a check. Findings for the port:
    Codex with a writable `.git`, or the directive tells the agent the commit
    needs one. Check 4b settles this for the directive: no escalation prompt
    comes unless the agent asks for one. (Overclaimed: see the correction
-   under check 4b's Result.)
+   under check 4b's Result.) Check 4c tested the sentence in the directive:
+   the escalation was asked before the first attempt in 3 runs of 3, with
+   the commit landing in 1 (n=3; the host-seam form untested).
 2. **The closing line came early.** The model printed it alongside the
    approval request rather than after the approval (one observation, model
-   `gpt-6.1-terra`; it did not recur in either run of check 4b).
+   `gpt-6.1-terra`; it did not recur in either run of check 4b or any of 4c).
 3. **gitlore pushed without being asked (check 4b, run 2).** After the commit,
    the model asked for an escalated `gitlore-push` and published. This is
    gitlore's behaviour under Codex. If it is filed anywhere, it goes in
