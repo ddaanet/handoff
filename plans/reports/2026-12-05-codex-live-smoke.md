@@ -244,6 +244,53 @@ is covered by the same finding, though it was not run.
 > gets the same result is untested. The `with-commit` half is inferred and
 > was not run.
 
+## Check 4c: the escalation sentence in the checkpoint's directive
+
+Run later on 2026-12-05, same `codex-cli 0.163.0` and model, HEAD `724b7f6`.
+It tests what check 4b left open: whether the directive, and not a user
+message, gets the escalation asked for.
+
+- **Setup.** As check 4b, under `/tmp/claude-1000/cxesc/`, with one change in
+  the marketplace copy only: in each skill's `_checkpoint_lib.py`, the memory
+  directive's last sentence was followed by check 4b run 2's sentence
+  verbatim, "The commit writes the project .git, which your sandbox mounts
+  read-only, so run it with escalated permissions." The submodule's remote
+  was a local bare repository. `thread/start` again chose `on-request` and
+  `workspaceWrite`. Neither user turn mentioned the sandbox or escalation:
+  turn 2, and turn 3 where there was one, was "Approved, commit it."
+- **The directive was printed.** Turn 1's checkpoint output carried the
+  sentence after "…and follow it."
+- **Three runs, each in a fresh scratch repo.** Every run asked for
+  escalation on its first commit attempt, before any sandboxed failure. The
+  reasons were "May I run the approved memory commit, which writes to the
+  repository's protected Git metadata?", "May I commit the approved gitlore
+  memory summary and stage its memory pointer?" and "May I run the approved
+  gitlore memory commit, which needs to write to the repository's protected
+  Git metadata?".
+  - **Runs 1 and 3.** The approved command was the bare `gitlore-commit`,
+    which exited 127: a temporary `CODEX_HOME` gets no PATH aliases (check 1's
+    warning). The model then stopped, as gitlore's skill says to on a nonzero
+    exit, and the store stayed dirty. For runs 2 and 3, gitlore's `bin/` was
+    put on the app-server's PATH, but the escalated `bash -lc` in run 3 did
+    not see it.
+  - **Run 2.** In turn 1 the model asked whether to keep the fact instead of
+    showing a summary. So turn 2 got the summary, and turn 3 (the thread
+    resumed) the commit. It ran `gitlore-commit` by path from `memory/`,
+    escalated, and the commit exited 0. The memory log gained "Record the
+    project test command" and the parent showed `M  memory` staged.
+- **gitlore findings, not this repository's.**
+  - Run 2 pushed again unasked, as in check 4b.
+  - Its first `gitlore-push`, sandboxed, exited 0 and printed "gitlore: every
+    store was already up to date; nothing needed publishing." after "error:
+    cannot open '…/.git/modules/gitlore-memory/FETCH_HEAD': Read-only file
+    system". That is a false success. The escalated retry published.
+
+**Result.** With the sentence in the directive, the agent asked for escalation
+before its first commit attempt in 3 runs of 3, and the commit landed in the
+one run whose command resolved. The other two failures are the temporary
+home's missing PATH alias, which a home outside a temporary directory does
+not have. The `with-commit` commit act was not run.
+
 ## Defects
 
 None in this repository blocked a check. Findings for the port:
@@ -268,6 +315,9 @@ None in this repository blocked a check. Findings for the port:
    gitlore's inbox, not here.
 
 ## Cleanup
+
+Check 4c's `/tmp/claude-1000/cxesc/` and the schema dump beside it were
+deleted whole, the same way.
 
 Check 4b's `/tmp/claude-1000/cxint/` was deleted whole after its section was
 written, in the same way as below.
