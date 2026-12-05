@@ -237,9 +237,10 @@ is covered by the same finding, though it was not run.
 > settles this for the directive". Run 2 did not show that. The escalation
 > instruction was in the user's turn-2 message, not in the checkpoint's
 > printed directive, and no run tested a directive carrying it. A model can
-> weigh tool output differently from a user message. What stands: without an
-> instruction, no escalation is asked for, so the user alone cannot grant one.
-> With a user instruction, the commit lands. Whether the directive's wording
+> weigh tool output differently from a user message. What stands, one run
+> each: without an instruction, the agent asked for no escalation, so a user
+> who only approves what is asked was never asked. When the user's message
+> said to escalate, the commit landed. Whether the directive's wording
 > gets the same result is untested. The `with-commit` half is inferred and
 > was not run.
 
@@ -256,7 +257,8 @@ None in this repository blocked a check. Findings for the port:
    this. Two remedies are open: the user approves an escalation or runs
    Codex with a writable `.git`, or the directive tells the agent the commit
    needs one. Check 4b settles this for the directive: no escalation prompt
-   comes unless the agent asks for one.
+   comes unless the agent asks for one. (Overclaimed: see the correction
+   under check 4b's Result.)
 2. **The closing line came early.** The model printed it alongside the
    approval request rather than after the approval (one observation, model
    `gpt-6.1-terra`; it did not recur in either run of check 4b).
