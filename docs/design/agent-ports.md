@@ -1,17 +1,19 @@
 # The agent ports
 
-The port of the plugin to Mistral Vibe and agy (Google Antigravity CLI), one
-tree, `agent-plugin/`, and what could not cross. The port is mechanism-shaped
-by the portability findings (`memory/vibe-plugin-portability.md`, verified
-against mistral-vibe 3.0.1, and the agy platform findings,
-`plans/reports/2026-12-01-agy-platform-findings.md`): neither host has a
-SessionStart hook that runs at the moments the frame is needed. The mod cannot
+The ports of the plugin to Mistral Vibe and agy (Google Antigravity CLI), one
+tree, `agent-plugin/`, and to OpenAI Codex CLI, a second tree,
+`codex-plugin/`, and what could not cross. The Vibe and agy port is
+mechanism-shaped by the portability findings
+(`memory/vibe-plugin-portability.md`, verified against mistral-vibe 3.0.1, and
+the agy platform findings, `plans/reports/2026-12-01-agy-platform-findings.md`):
+neither host has a SessionStart hook that runs at the moments the frame is needed. The mod cannot
 run in any form: Vibe's Claude-format adapter refuses executable scripts, and
 agy has no module surface. The tree is a separate one: four skills, one write
 path, and a frame carrier in the consumer's AGENTS.md that differs per host.
 Neither host can execute a prompt or drive a transition: `/clear`, `/compact`
 and a continuation cannot be typed by the plugin, so the mechanics are the
-simple ones.
+simple ones. Codex has a SessionStart hook and so loads the frame as Claude
+does, but no transition is driven there either; its section is last.
 
 ## What both hosts share
 
@@ -192,3 +194,63 @@ validation when its file was missing. A direction on the user's own
 - **Not tested:** `autoname` live under agy; the closing line after a memory
   commit, and with-commit, under agy; gitlore from an installed location; a live run from the installed location (the live run used the
   workspace copy). Detail: `plans/reports/2026-12-01-agy-platform-findings.md`.
+
+## Codex
+
+The tree `codex-plugin/` ships the same four skills and write path as the
+other ports and carries the frame the way Claude does, by a hook, since Codex
+has a SessionStart hook that fires when the frame is needed. Platform facts:
+`plans/reports/2026-12-01-codex-platform-findings.md` (codex-cli 0.163.0); the
+decisions: `plans/2026-12-05-codex-port.md`.
+
+- **Frame carrier: a SessionStart hook.** `hooks/hooks.json` has one group,
+  matcher `startup|clear|compact`, running `hooks/load_frame.py`. A start or a
+  clear fires at the first turn of the session, a compaction's `compact` at the
+  start of the next turn. The hook prints `additionalContext`: the Claude
+  loader's frame (`handoff_frame`), a timestamp header and each of `TASK.md`
+  and `TODO.md` that has a body by `is_empty_body`, a missing half named
+  after it, and nothing when neither has one. A symlink is absent, never read.
+  There is no fitting: over the host's 2500-token cap per context, Codex shows
+  a head and tail preview and the path of the full text, which the agent can
+  read; that cost is accepted.
+- **The root is found, not taken from the payload.** The payload's `cwd` is
+  the session's, which can be a subdirectory, while the checkpoint writes in
+  the project root the skill `cd`s to. `load_frame.py` walks up from `cwd` to
+  the nearest directory holding a regular `TASK.md` or `TODO.md`, and never
+  past the git root: the nearest directory holding a `.git` the current user
+  owns, one owned by another user being skipped. With no git root only `cwd`
+  is considered. The directory settled on must be the user's, else the hook
+  prints nothing. The bound keeps a file planted by another user in a shared
+  directory such as `/tmp` out of the agent's context; the two files' own
+  ownership is not checked.
+- **Install** is `codex plugin marketplace add <source>` then `codex plugin
+  add autodrive-handoff@<marketplace>`; the marketplace file is
+  `.agents/plugins/marketplace.json`, read before
+  `.claude-plugin/marketplace.json`.
+  The Claude tree installs on Codex, skills and all, but its `hooks.json`
+  fails to parse (the mod's `modules` key) and no hook loads, which is why a
+  tree of its own exists. Its manifest is `.codex-plugin/plugin.json`, with no
+  root `plugin.json`: an Agent Plugins root manifest makes Codex drop every
+  hook.
+- **Skills** register as `autodrive-handoff:<name>`, hyphens kept, and have no
+  slash spelling: the user types `$autodrive-handoff:handoff`, or names the
+  skill in plain text.
+- **A plugin hook runs only once reviewed.** Until the user approves it in
+  `/hooks`, Codex lists it as untrusted and the frame does not load; an edit to
+  the hook, such as an update, makes it untrusted again. The README says so.
+- **The closing line is a bare `/compact`.** Codex's `/compact` takes no
+  argument. The direction exists to steer the compactor, and the pointer to the
+  two files only compensates for a host with no SessionStart injection, which
+  Codex has, so `precompact` ends on `/compact` alone. The transitions stay
+  user-run, as under the other ports.
+- **The build.** The committed `codex-plugin/` holds the manifest, the hook and
+  its config, and `_checkpoint_host.py`, the Codex value of the host seam.
+  `just build` runs `scripts/build_codex.py`, which writes the rest from
+  committed files: `skills/<name>/` for the four skills of `agent-plugin/skills/`
+  (the checkpoint skills with the modules of `agent-plugin/scripts/`, the host
+  module being the Codex one) and `hooks/_checkpoint_lib.py`, the library
+  `load_frame.py` imports. Those are gitignored, so the skills are generated
+  rather than a third copy to keep in step. `dist.include` lists
+  `codex-plugin`, so the dist build, which runs `build` in a scratch copy,
+  ships the generated files. The host module is a file the build swaps rather
+  than a runtime check of the host.

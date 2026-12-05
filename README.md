@@ -38,6 +38,25 @@ project's AGENTS.md (`agent-plugin/README.md` has the steps). The transitions
 are prepared, not driven: the user types the `/clear` or pastes the `/compact`
 line.
 
+**OpenAI Codex CLI:** the same boundaries ship as a Codex plugin, built from
+`codex-plugin/`. A Codex marketplace serves it and its location is published
+with the next release. Then add the marketplace and install:
+
+```
+codex plugin marketplace add <marketplace>
+codex plugin add autodrive-handoff@<marketplace>
+```
+
+`<marketplace>` is a local path, `owner/repo[@ref]` or a git URL, and the name
+after the `@` is the one the marketplace is registered under. The plugin's
+SessionStart hook loads the frame at `startup`, `clear` and `compact`, but
+Codex runs a plugin hook only once you review it: open `/hooks` and approve
+it, and again after an update that changes it. The skills are
+`autodrive-handoff:handoff`, `:precompact`, `:autoname` and `:pending`, typed
+`$autodrive-handoff:handoff` since Codex has no slash spelling for a plugin
+skill. Transitions are prepared, not driven: type the `/clear`, or the bare
+`/compact` the `precompact` skill ends on.
+
 ## Use it
 
 Ask in plain words, or invoke a skill:

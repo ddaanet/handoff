@@ -203,8 +203,8 @@ gitlore's numbering has no meaning in this repo.
 ## Architecture
 
 Four skills, one write path, one mod, six hooks, and two files that cross a
-boundary — plus the Vibe and agy port tree, which is the second write path and no
-transition machinery at all.
+boundary — plus the Vibe, agy and Codex port trees: a second write path, no
+transition machinery.
 
 Where the argument lives:
 
@@ -233,9 +233,9 @@ Where the argument lives:
   stays unsafe?
 - [Scoping](design/scoping.md) — Which root does a hook anchor on, and how is
   a session that drifts out of it reported?
-- [The agent ports](design/agent-ports.md) — What survives on Mistral Vibe and
-  agy, where nothing can run a transition, what drops with the mod, and where
-  does the compact seam live?
+- [The agent ports](design/agent-ports.md) — What survives on Vibe, agy and
+  Codex, where nothing runs a transition, what drops with the mod, and where
+  do the compact seam and Codex's frame hook live?
 - [Release infrastructure](design/release-infrastructure.md) — Why is the
   release machinery vendored from claude-plugin-dev rather than inlined?
 - [Design decisions](design/decisions.md) — Why is each standing call the way
