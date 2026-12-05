@@ -224,14 +224,17 @@ decisions: `plans/2026-12-05-codex-port.md`.
   directory such as `/tmp` out of the agent's context; the two files' own
   ownership is not checked.
 - **Install** is `codex plugin marketplace add <source>` then `codex plugin
-  add autodrive-handoff@<marketplace>`; the marketplace file is
-  `.agents/plugins/marketplace.json`, read before
-  `.claude-plugin/marketplace.json`.
+  add autodrive-handoff@<marketplace>`; the marketplace file may be
+  `.agents/plugins/marketplace.json` or `.claude-plugin/marketplace.json`; which
+  wins when both exist is not evidenced and is read from the Codex source at the
+  catalog step (`plans/2026-12-05-codex-port.md`, step 6).
   The Claude tree installs on Codex, skills and all, but its `hooks.json`
   fails to parse (the mod's `modules` key) and no hook loads, which is why a
   tree of its own exists. Its manifest is `.codex-plugin/plugin.json`, with no
-  root `plugin.json`: an Agent Plugins root manifest makes Codex drop every
-  hook.
+  root `plugin.json`: Codex drops every hook of a plugin whose root
+  `plugin.json` carries the Agent Plugins `$schema`, and reads that root
+  manifest before `.codex-plugin/` (`core-plugins/src/loader.rs:966-976`, per
+  `plans/2026-12-01-codex-agy-ports.md`).
 - **Skills** register as `autodrive-handoff:<name>`, hyphens kept, and have no
   slash spelling: the user types `$autodrive-handoff:handoff`, or names the
   skill in plain text.
