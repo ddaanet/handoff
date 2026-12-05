@@ -75,7 +75,7 @@ The consequences, kept together so the shape reads in one place:
 ## Where the copies live
 
 The canonical Python is `agent-plugin/scripts/`; `just sync-checkpoint` copies the
-four modules into the three caller skills (`handoff`, `precompact`,
+five modules into the three caller skills (`handoff`, `precompact`,
 `autoname`; `autoname` runs from any directory, with no project root
 required), and each skill invokes the copy through the base directory: the
 directory holding the SKILL.md just loaded, which some hosts print as
@@ -98,9 +98,11 @@ for the user to paste: both files survive the compaction on disk. Vibe's TUI
 `/compact` takes optional text to guide the summary (3.0.1,
 `/compact [instructions]`), appended to the builtin summary request; agy
 takes the same argument. The direction (`COMPACT_DIRECTION` in
-`_checkpoint_lib.py`) says the two files are the task frame and must not be
-reproduced, asks the summary for the current task and next action as the
-conversation stands, and says the next turn first reads both files from disk.
+`_checkpoint_host.py`, the module that holds the closing line's `/compact`
+text and the one a host with a different `/compact` overrides) says the two
+files are the task frame and must not be reproduced, asks the summary for the
+current task and next action as the conversation stands, and says the next
+turn first reads both files from disk.
 No focus field exists: a user who wants one adds it to the pasted line.
 
 This replaced an installed `compaction_prompt_id` prompt under Vibe. Plugins

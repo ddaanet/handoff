@@ -294,11 +294,12 @@ boundary, never on a hot path, so the interpreter-startup tax lands where it
 is cheapest to pay. The hooks that fire on every tool call stay bash. See
 2026-08-10 checkpoint.sh and the watcher move to Python.
 
-The port is four modules. `checkpoint.py` runs the call in order, reads the two
+The port is five modules. `checkpoint.py` runs the call in order, reads the two
 environment values the payload cannot carry (`validate_root` for `HANDOFF_ROOT`,
 `require_session_id` for `CLAUDE_CODE_SESSION_ID`), composes the sentinel and
 orders the directives; `_checkpoint_payload.py` validates the
 payload (FR2) and returns the transition and the two halves' actions, writing
 nothing; `_checkpoint_plan.py` resolves each half to a plan and applies
 the plans; `_checkpoint_lib.py` holds what the
-others import and the emptiness rule's CLI.
+others import and the emptiness rule's CLI; `_checkpoint_host.py` holds the
+`/compact` text of the precompact closing line.

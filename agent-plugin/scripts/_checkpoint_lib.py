@@ -18,6 +18,8 @@ import sys
 from pathlib import Path
 from typing import NamedTuple, NoReturn
 
+from _checkpoint_host import COMPACT_COMMAND, COMPACT_LEAD
+
 
 def _printf_lines(*args: str) -> str:
     r"""Mirror bash's `printf '%s\n' arg...`: each arg followed by a newline."""
@@ -216,16 +218,16 @@ def closing_directive(skill: str, title: str = "") -> str:
     """Return the instruction to end the reply on one named line.
 
     One line per skill, which the agent relays rather than paraphrases. Under
-    precompact the line carries the `/compact` command, with its direction, for
-    the user to paste: the code span holds the command alone, so it is copied
-    paste-ready. Under handoff the line also carries the session title as
-    `/rename`, after the `/clear`: that order titles the fresh session (`/clear`
-    starts a new conversation, and `/rename` titles whichever is current).
-    The lead "Once everything above is done" anchors it, as it does the commit
-    act, so the line is not appended to a reply still asking for the memory
-    directive's approval: with no hold on the ports, that anchor is what keeps
-    the user from being shown the command before the memory commit is approved
-    and made.
+    precompact the lead-in and the `/compact` command come from
+    `_checkpoint_host`, the one module a host overrides, for the user to paste:
+    the code span holds the command alone, so it is copied paste-ready. Under
+    handoff the line also carries the session title as `/rename`, after the
+    `/clear`: that order titles the fresh session (`/clear` starts a new
+    conversation, and `/rename` titles whichever is current). The lead "Once
+    everything above is done" anchors it, as it does the commit act, so the line
+    is not appended to a reply still asking for the memory directive's approval:
+    with no hold on the ports, that anchor is what keeps the user from being
+    shown the command before the memory commit is approved and made.
     """
     if skill not in ("handoff", "precompact"):
         raise ValueError(skill)
@@ -238,22 +240,9 @@ def closing_directive(skill: str, title: str = "") -> str:
             " TASK.md and TODO.md first."
         )
     else:
-        lead = (
-            "Once everything above is done, end on one line, the command the"
-            " user pastes to compact:"
-        )
-        line = f"`/compact {COMPACT_DIRECTION}`"
+        lead = COMPACT_LEAD
+        line = COMPACT_COMMAND
     return _printf_lines(lead, line)
-
-
-# The argument of the pasted /compact: Vibe appends it to its builtin summary
-# request; agy takes the same argument. One line, no backticks.
-COMPACT_DIRECTION = (
-    "TASK.md and TODO.md survive this compaction on disk and are the task"
-    " frame: do not reproduce them. State the current task and its next action"
-    " as the conversation now stands, and say the next turn first reads TASK.md"
-    " and TODO.md from disk."
-)
 
 
 def ledger_path(root: str) -> str | None:

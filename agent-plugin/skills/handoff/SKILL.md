@@ -6,9 +6,9 @@ description: 'Snapshot the in-progress task and still-open decisions before a `/
 # handoff — Task Snapshot at the Clear Boundary
 
 Preserve the irreducible residual across `/clear`: what was in progress and
-what's still undecided. The fresh session opens on the two files through the
-project's AGENTS.md — they are the only carrier, and a fact left out of
-them is gone.
+what's still undecided. The fresh session opens on the two files, loaded at
+session start by the host's hook or the project's AGENTS.md — they are the
+only carrier, and a fact left out of them is gone.
 
 `checkpoint.py` does the writes and prints what is left to do. This skill
 decides what goes in them, then follows what it prints. Nothing here can
@@ -58,9 +58,9 @@ Then decide the content:
   after the first action, or a task list with open items in play; if so,
   draft it from the todo template below.
 
-The fresh session gets the two files through the project's AGENTS.md, and
-whatever is not in them is lost. There is no continuation prompt and no
-driven transition.
+The fresh session gets the two files, loaded at session start by the host's
+hook or the project's AGENTS.md, and whatever is not in them is lost. There
+is no continuation prompt and no driven transition.
 
 **Task template:**
 

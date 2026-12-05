@@ -10,6 +10,7 @@ through `just sync-checkpoint`; a drifted copy fails here.
 from __future__ import annotations
 
 import json
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -202,6 +203,39 @@ def test_precompact_writes_the_task_and_names_the_compact(
         " State the current task and its next action as the conversation now"
         " stands, and say the next turn first reads TASK.md and TODO.md from"
         " disk.`\n"
+    )
+
+
+def test_the_compact_line_is_a_module_swap(project: Path, tmp_path: Path) -> None:
+    """A skill copy whose `_checkpoint_host.py` alone differs ends on the bare
+    `/compact`, with a lead-in that fits a bare command: the host seam is the
+    module, and nothing else in the closing line knows the direction."""
+    skill = tmp_path / "precompact"
+    shutil.copytree(
+        VIBE / "skills" / "precompact",
+        skill,
+        ignore=shutil.ignore_patterns("__pycache__"),
+    )
+    (skill / "_checkpoint_host.py").write_text(
+        'COMPACT_LEAD = "Once everything above is done, end on one line,'
+        ' the command the user types to compact:"\n'
+        'COMPACT_COMMAND = "`/compact`"\n'
+    )
+    result = conftest.run_checkpoint(
+        project,
+        {
+            "skill": "precompact",
+            "commit": "without-commit",
+            "task": TASK,
+            "todo": {"action": "keep"},
+        },
+        command=(sys.executable, str(skill / "checkpoint.py")),
+        with_session_id=False,
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == (
+        "Once everything above is done, end on one line, the command the user"
+        " types to compact:\n`/compact`\n"
     )
 
 

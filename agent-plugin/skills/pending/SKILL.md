@@ -7,9 +7,9 @@ description: List pending tasks from the session's already-loaded context — no
 
 Report the pending work already visible in context: the `## Open decisions`
 and `## Remaining` sections of the task frame. The frame is in context in one
-of two ways: the project's AGENTS.md includes `TASK.md` and `TODO.md` in the
-rules, or the session read both at its first prompt. Make **no tool calls**
-— this is a read of what is already in context, not of the files on disk —
+of two ways: the host's session-start hook or the project's AGENTS.md puts
+`TASK.md` and `TODO.md` in context, or the session read both at its first
+prompt. Make **no tool calls** — this is a read of what is already in context, not of the files on disk —
 except when context does not hold the current list (steps 1 and 2).
 
 ## Protocol
