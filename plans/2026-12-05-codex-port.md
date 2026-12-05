@@ -65,7 +65,10 @@ Committed, under `codex-plugin/`:
   > With no G it considers `cwd` alone, and prints nothing when `cwd` holds
   > neither file. An unbounded walk outside a repository climbs into shared
   > directories (`/tmp`, `/`), where a TASK.md another user planted would be
-  > injected into the agent's context. The rest of the bullet stands: the
+  > injected into the agent's context. A `.git` counts only when the current
+  > user owns it, and the root the hook settles on must be owned by the current
+  > user, git's own `safe.directory` check, so a `.git` planted in a shared
+  > ancestor makes no root. The rest of the bullet stands: the
   > frame's shape, the output and no fitting.
 - `_checkpoint_host.py`: the Codex value of the host seam below.
 

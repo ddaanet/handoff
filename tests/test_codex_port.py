@@ -10,6 +10,7 @@ from the payload's `cwd`.
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import re
@@ -17,6 +18,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from types import ModuleType
 
 import conftest
 import pytest
@@ -332,3 +334,76 @@ def test_a_file_above_the_git_root_is_not_read(
     below = repo / "sub"
     below.mkdir()
     assert load_frame(plugin, below, tmp_path) == ""
+
+
+@pytest.fixture
+def hook(plugin: Path, monkeypatch: pytest.MonkeyPatch) -> ModuleType:
+    """The built hook module, imported with its generated library on
+    sys.path."""
+    monkeypatch.syspath_prepend(str(plugin / "hooks"))
+    spec = importlib.util.spec_from_file_location(
+        "load_frame_under_test", plugin / "hooks" / "load_frame.py"
+    )
+    assert spec is not None
+    assert spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_an_owned_git_root_resolves(hook: ModuleType, project: Path) -> None:
+    """The baseline of the foreign-owner rows: same files, owner is the user."""
+    assert_no_markers_above(project)
+    (project / ".git").mkdir()
+    (project / "TASK.md").write_text(TASK + "\n")
+    below = project / "sub"
+    below.mkdir()
+    assert hook._root(below) == project
+
+
+def test_a_foreign_owned_git_root_is_no_root(
+    hook: ModuleType, project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A `.git` owned by another user is no repository, as for git's
+    `safe.directory`: with no other `.git` above, there is no root."""
+    assert_no_markers_above(project)
+    (project / ".git").mkdir()
+    (project / "TASK.md").write_text(TASK + "\n")
+    below = project / "sub"
+    below.mkdir()
+    owner = os.getuid()
+    monkeypatch.setattr(os, "getuid", lambda: owner + 1)
+    assert hook._root(below) is None
+
+
+def test_a_foreign_git_is_skipped_for_an_owned_one_above(
+    hook: ModuleType, project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The search continues upward past a foreign `.git`; the root it settles on
+    must itself be owned, and here the whole tree is the fake foreigner's."""
+    assert_no_markers_above(project)
+    (project / ".git").mkdir()
+    inner = project / "inner"
+    (inner / ".git").mkdir(parents=True)
+    owner = os.getuid()
+    real_lstat = os.lstat
+
+    class Foreign:
+        st_uid = owner + 1
+
+    def lstat(path: str | Path) -> os.stat_result | Foreign:
+        return Foreign() if Path(path) == inner / ".git" else real_lstat(path)
+
+    monkeypatch.setattr(os, "lstat", lstat)
+    assert hook._root(inner) == project
+
+
+def test_a_foreign_owned_cwd_without_git_is_no_root(
+    hook: ModuleType, project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert_no_markers_above(project)
+    (project / "TASK.md").write_text(TASK + "\n")
+    assert hook._root(project) == project
+    owner = os.getuid()
+    monkeypatch.setattr(os, "getuid", lambda: owner + 1)
+    assert hook._root(project) is None

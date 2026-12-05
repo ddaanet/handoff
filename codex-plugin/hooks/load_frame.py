@@ -19,6 +19,7 @@ shows a preview and a path to the full text.
 from __future__ import annotations
 
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -60,21 +61,34 @@ def main() -> int:
 def _root(cwd: Path) -> Path | None:
     """Return the project root for a session started in cwd, or None.
 
-    Let G be the nearest of cwd and its ancestors where `.git` exists (file or
-    directory). With a G, walk from cwd up to G inclusive and return the first
-    directory holding `.git`, a regular TASK.md or a regular TODO.md (G at the
-    latest). With no G, return cwd if it holds a regular TASK.md or TODO.md,
-    else None. The walk never passes the git root, and outside a repository
-    never leaves cwd: no frame text is read from above the repository, so a
-    file in a shared ancestor is never injected.
+    Let G be the nearest of cwd and its ancestors whose `.git` exists (file or
+    directory) and is owned by the current user. A `.git` owned by another user
+    is skipped as if absent: git applies the same ownership check
+    (`safe.directory`) and treats such a directory as no usable repository, so a
+    `.git` planted in a shared ancestor does not make that ancestor a root. With
+    a G, walk from cwd up to G inclusive and take the first directory holding
+    `.git`, a regular TASK.md or a regular TODO.md (G at the latest). With no G,
+    take cwd if it holds a regular TASK.md or TODO.md. The directory taken must
+    itself be owned by the current user, else there is no root. The walk never
+    passes the git root, and outside a repository never leaves cwd: no frame
+    text is read from above the repository, so a file in a shared ancestor is
+    never injected.
     """
-    git_root = next((d for d in (cwd, *cwd.parents) if (d / ".git").exists()), None)
+    git_root = next((d for d in (cwd, *cwd.parents) if _owned_git(d)), None)
+    root: Path | None = None
     if git_root is None:
-        return cwd if _has_file(cwd) else None
-    for candidate in (cwd, *cwd.parents):
-        if candidate == git_root or _has_file(candidate):
-            return candidate
-    return None  # unreachable: the walk reaches git_root
+        root = cwd if _has_file(cwd) else None
+    else:
+        root = next(d for d in (cwd, *cwd.parents) if d == git_root or _has_file(d))
+    if root is None or os.lstat(root).st_uid != os.getuid():
+        return None
+    return root
+
+
+def _owned_git(directory: Path) -> bool:
+    """Return whether directory holds a `.git` owned by the current user."""
+    git = directory / ".git"
+    return git.exists() and os.lstat(git).st_uid == os.getuid()
 
 
 def _has_file(directory: Path) -> bool:
