@@ -123,8 +123,10 @@
 ## Check 4: `gitlore:commit` through the by-path helper fallback on a dirty memory store
 
 **Fail at the commit step.** The by-path fallback resolved and ran. The
-commit did not land: Codex's default `workspace-write` sandbox mounts the
-project's `.git` read-only. The retry with that sandbox lifted was not run.
+commit did not land: the `workspace-write` sandbox the driver set (with
+`approvalPolicy: never`) mounts the project's `.git` read-only. What an
+interactive `codex` session defaults to, and whether it would prompt for an
+escalation, was not checked. The retry with that sandbox lifted was not run.
 
 - **Setup.**
   - gitlore 0.17.0 was copied from the Claude plugin cache and served by a
@@ -174,8 +176,9 @@ project's `.git` read-only. The retry with that sandbox lifted was not run.
 
 None in this repository blocked a check. Findings for the port:
 
-1. **Codex's default sandbox blocks gitlore's commit.** Under
-   `workspace-write` a Codex agent cannot write the project's `.git`, which
+1. **Codex's `workspace-write` sandbox blocks gitlore's commit.** Under
+   `workspace-write`, as driven here (the interactive default and its
+   escalation prompt were not checked), a Codex agent cannot write the project's `.git`, which
    includes `.git/modules/…`. So the `gitlore:commit` step that the memory
    directive sends the agent to cannot succeed. The same holds for any commit
    act under `with-commit`. The design node's Codex section is silent on
