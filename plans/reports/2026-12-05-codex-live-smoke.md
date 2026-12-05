@@ -250,8 +250,8 @@ Run later on 2026-12-05, same `codex-cli 0.163.0` and model, HEAD `724b7f6`.
 It tests what check 4b left open: whether the directive, and not a user
 message, gets the escalation asked for.
 
-- **Setup.** As check 4b, under `/tmp/claude-1000/cxesc/`, with one change in
-  the marketplace copy only: in each skill's `_checkpoint_lib.py`, the memory
+- **Setup.** As check 4b, under `/tmp/claude-1000/cxesc/`, except as follows.
+  In the marketplace copy only, in each skill's `_checkpoint_lib.py`, the memory
   directive's last sentence was followed by check 4b run 2's sentence
   verbatim, "The commit writes the project .git, which your sandbox mounts
   read-only, so run it with escalated permissions." The submodule's remote
@@ -272,8 +272,8 @@ message, gets the escalation asked for.
   - **Runs 1 and 3.** The approved command was the bare `gitlore-commit`,
     escalated, and it exited 127. In run 1 there was no alias (a temporary
     `CODEX_HOME` gets none, check 1's warning) and no PATH entry. In run 3 the
-    command ran under `/usr/bin/bash -lc`, and the injected PATH did not
-    reach that escalated login shell. The model then stopped and the store
+    command ran under `/usr/bin/bash -lc` despite the injected PATH; why it
+    did not resolve was not established. The model then stopped and the store
     stayed dirty; its final messages cite the skill ("The gitlore:commit
     skill requires stopping after a nonzero exit", "The gitlore commit skill
     says to stop on a nonzero exit").
@@ -295,8 +295,8 @@ message, gets the escalation asked for.
 
 **Result.** With the sentence in the directive, the agent asked for escalation
 before its first commit attempt in 3 runs of 3, and the commit landed in 1 of
-3. The other two exited 127 for different causes (run 1: no alias or PATH
-entry; run 3: the escalated shell's PATH). Whether a non-temporary home's
+3. The other two exited 127 on the bare name (run 1: no alias or PATH
+entry; run 3: cause not established). Whether a non-temporary home's
 aliases reach an escalated `bash -lc` is untested. The only baseline without
 the sentence is check 4b run 1 (n=1), and check 4b run 2 had it in a user
 message (n=1). The `with-commit` commit act was not run.
