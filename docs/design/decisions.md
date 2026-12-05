@@ -269,14 +269,15 @@ the checkpoint, as the commit act the checkpoint prints: after it so it
 carries the two files the checkpoint wrote, and before the arming
 instruction so the transition is released only once it has landed.
 
-**No lag at the tag.** The plugin ships two manifests, the Claude one and the
-port's (`agent-plugin/plugin.json`), with different inventories. A tag carrying
+**No lag at the tag.** The plugin ships three manifests, the Claude one and the
+ports' (`agent-plugin/plugin.json`, `codex-plugin/.codex-plugin/plugin.json`),
+with different inventories. A tag carrying
 a port manifest one release behind loses which tag every port skill copy
 shipped under. My human partner: "no lag by one, that's nonsense", and "vibe
 and claude plugins are interdependant but separate": separate manifests and
 release acts, one version at the tag. The mechanism, and why the gate and not a
 guard hook enforces it, is in
-[the port surface and the coupled version](release-infrastructure.md#the-port-surface-and-the-coupled-version).
+[the port surfaces and the coupled version](release-infrastructure.md#the-port-surfaces-and-the-coupled-version).
 Rejected: a hook in the toolkit that bumps the port manifest (a change to a
 vendored toolkit for one consumer), and a port bump commit before the release,
 which tagged mismatched manifests on a wrong tier and needed a tolerance band

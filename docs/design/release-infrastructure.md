@@ -34,32 +34,35 @@ toolkit, vendored at `plugin-dev/` via `git subtree`. Rationale:
   bump is invisible to end-users, so the recipe treats both pushes as
   one atomic release.
 
-## The port surface and the coupled version
+## The port surfaces and the coupled version
 
-The port tree (`agent-plugin/`, for Vibe and agy) is part of the same plugin, but the
-two surfaces are interdependent and separate: each has its own manifest, and
-the tag must carry both at one version. The committed `release.manifests` at
-the repo root lists `agent-plugin/plugin.json`, so `just release <tier>`
-writes the new version into it and `.claude-plugin/plugin.json` in the one
-commit it tags, and `just resume-release` re-checks them; the release refuses
-beforehand a listed manifest whose `.version` differs from the Claude one
+The port trees (`agent-plugin/`, for Vibe and agy, and `codex-plugin/`, for
+Codex) are part of the same plugin, but the surfaces are interdependent and
+separate: each has its own manifest, and the tag must carry all three at one
+version. The committed `release.manifests` at the repo root lists
+`agent-plugin/plugin.json` and `codex-plugin/.codex-plugin/plugin.json`, so
+`just release <tier>` writes the new version into both and
+`.claude-plugin/plugin.json` in the one commit it tags, and
+`just resume-release` re-checks them; the release refuses beforehand a listed
+manifest whose `.version` differs from the Claude one
 (`plugin-dev/manual/release-manifests.md`).
 
-`check-versions` (uncached, in `precommit`) requires the port version to equal
-the Claude one and prints both versions. It refuses everything else, naming
-both files and versions, as it does a missing, unparseable or empty-version
-manifest. The release enforces the same equality, but only when it runs;
-the gate catches a drift, a hand edit of one manifest, at the commit that
-makes it. The release acts stay decoupled: the tag + GH release +
-marketplace bump run for the Claude surface only, since the port tree has
-no marketplace entry; its install is the documented per-consumer one.
+`check-versions` (uncached, in `precommit`) requires the Vibe and Codex
+versions to equal the Claude one and prints all three. It refuses everything
+else, naming all three files and versions, as it does a missing, unparseable
+or empty-version manifest. The release enforces the same equality, but only
+when it runs; the gate catches a drift, a hand edit of one manifest, at the
+commit that makes it. The release acts stay decoupled: the tag + GH release +
+marketplace bump run for the Claude surface only, since the port trees have
+no marketplace entry here; their installs are the documented per-consumer
+ones.
 
 There is no port-side version guard hook: the toolkit's
 `version-guard.sh` is a Claude `PreToolUse` hook the toolkit ships and
 guards the Claude manifest; Vibe exposes `pre_tool`/`post_tool`, a real
 surface the port leaves unused until something needs it. The release writes
-the port version, so no agent edit of it is needed to guard against, and the
-gate covers a hand edit.
+the port versions, so no agent edit of them is needed to guard against, and
+the gate covers a hand edit.
 
 Updates: `just update-plugin-dev dist-vX.Y.Z` (recipe imported from
 `release.just`; it refuses the bare `vX.Y.Z` source tag).
