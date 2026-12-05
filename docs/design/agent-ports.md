@@ -224,10 +224,10 @@ decisions: `plans/2026-12-05-codex-port.md`.
   directory such as `/tmp` out of the agent's context; the two files' own
   ownership is not checked.
 - **Install** is `codex plugin marketplace add <source>` then `codex plugin
-  add autodrive-handoff@<marketplace>`; the marketplace file may be
-  `.agents/plugins/marketplace.json` or `.claude-plugin/marketplace.json`; which
-  wins when both exist is not evidenced and is read from the Codex source at the
-  catalog step (`plans/2026-12-05-codex-port.md`, step 6).
+  add autodrive-handoff@<marketplace>`; Codex takes the first marketplace file
+  found, `.agents/plugins/marketplace.json` before
+  `.claude-plugin/marketplace.json` (`core-plugins/src/marketplace.rs:20-24`,
+  read at `rust-v0.163.0`).
   The Claude tree installs on Codex, skills and all, but its `hooks.json`
   fails to parse (the mod's `modules` key) and no hook loads, which is why a
   tree of its own exists. Its manifest is `.codex-plugin/plugin.json`, with no
