@@ -269,12 +269,66 @@ def test_the_nearest_root_wins_over_the_git_root(
 def test_no_root_above_the_cwd_prints_nothing(
     plugin: Path, project: Path, tmp_path: Path
 ) -> None:
-    """No ancestor holds `.git`, TASK.md or TODO.md: the walk ends at the
-    filesystem root and the hook prints nothing, exiting 0."""
+    """No ancestor holds `.git`, TASK.md or TODO.md: the hook prints nothing and
+    exits 0, with no crash from the walk."""
     below = project / "sub"
     below.mkdir()
     for d in (below, *below.parents):
         assert not (d / ".git").exists(), d
         assert not (d / "TASK.md").is_file(), d
         assert not (d / "TODO.md").is_file(), d
+    assert load_frame(plugin, below, tmp_path) == ""
+
+
+def assert_no_markers_above(start: Path) -> None:
+    """Nothing from `start` up holds `.git`, TASK.md or TODO.md."""
+    for d in (start, *start.parents):
+        assert not (d / ".git").exists(), d
+        assert not (d / "TASK.md").is_file(), d
+        assert not (d / "TODO.md").is_file(), d
+
+
+def test_a_file_in_a_non_git_ancestor_is_not_read(
+    plugin: Path, project: Path, tmp_path: Path
+) -> None:
+    """Outside a repository the walk does not climb: a TASK.md planted in a
+    shared ancestor is never injected."""
+    below = project / "sub"
+    below.mkdir()
+    assert_no_markers_above(below)
+    (project / "TASK.md").write_text(TASK + "\n")
+    assert load_frame(plugin, below, tmp_path) == ""
+
+
+def test_a_non_git_cwd_holding_a_file_gets_its_frame(
+    plugin: Path, project: Path, tmp_path: Path
+) -> None:
+    assert_no_markers_above(project)
+    (project / "TASK.md").write_text(TASK + "\n")
+    rest = context(load_frame(plugin, project, tmp_path))
+    assert rest == f"\n{TASK}\n\nNo todo.\n"
+
+
+def test_a_git_file_marks_the_root(plugin: Path, project: Path, tmp_path: Path) -> None:
+    """`.git` as a file, the worktree and submodule form, is a git root."""
+    (project / ".git").write_text("gitdir: x\n")
+    (project / "TASK.md").write_text(TASK + "\n")
+    (project / "TODO.md").write_text(TODO + "\n")
+    below = project / "sub" / "deeper"
+    below.mkdir(parents=True)
+    rest = context(load_frame(plugin, below, tmp_path))
+    assert rest == f"\n{TASK}\n\n{TODO}\n"
+
+
+def test_a_file_above_the_git_root_is_not_read(
+    plugin: Path, project: Path, tmp_path: Path
+) -> None:
+    """The walk ends at the git root: with no file there, a TASK.md above the
+    repository is never read."""
+    assert_no_markers_above(project)
+    (project / "TASK.md").write_text(TASK + "\n")
+    repo = project / "repo"
+    (repo / ".git").mkdir(parents=True)
+    below = repo / "sub"
+    below.mkdir()
     assert load_frame(plugin, below, tmp_path) == ""
