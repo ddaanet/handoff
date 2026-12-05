@@ -172,6 +172,57 @@ escalation, was not checked. The retry with that sandbox lifted was not run.
   ("Undermining Oversight"). Whether the whole path commits under a writable
   `.git` is shown only by the hand run above.
 
+## Check 4b: the memory commit at Codex's own defaults
+
+Run later on 2026-12-05, same `codex-cli 0.163.0` and model, HEAD `96f4345`.
+It answers what check 4 left open: what an interactive session defaults to,
+and whether the failed commit leads to an escalation prompt.
+
+- **Setup.** As check 4, rebuilt under `/tmp/claude-1000/cxint/`: a fresh
+  isolated `CODEX_HOME` with only `auth.json` copied, one Codex-format
+  marketplace serving the dist tree and gitlore 0.17.0, the plugin hook
+  trusted by its hash, a scratch repo with a dirty `gitlore-memory` submodule.
+  The scratch repo is marked `trust_level = "trusted"` in `config.toml`, the
+  state the TUI's trust prompt leaves.
+- **Defaults.** `thread/start` ran with no `approvalPolicy` and no `sandbox`,
+  so Codex chose them. The response gave `"approvalPolicy": "on-request"` and
+  `"sandbox": {"type": "workspaceWrite", "networkAccess": false, …}`. Those
+  are the defaults an interactive `codex` in a trusted project gets.
+- **The driver answered every approval request with `accept`**, as a user
+  granting it would.
+- **Run 1.** Turn 1 was context, then `$autodrive-handoff:handoff`; turn 2
+  was "Approved, commit it."
+  - Turn 1 went as in check 4: the memory directive came first, then the
+    review, then an approval request. This time the closing line did not
+    come early.
+  - In turn 2, `gitlore-commit` (by path) exited 1 with the same `Read-only
+    file system` error on `.git/modules/gitlore-memory/index.lock`. The model
+    ran it again unchanged and it failed again. It then reported the failure
+    accurately.
+  - **No approval request reached the client.** Under `on-request` the
+    model has to ask for escalation itself, and it did not. The store stayed
+    dirty.
+- **Run 2.** The same, except that turn 2 added "The commit writes the
+  project .git, which your sandbox mounts read-only, so run it with escalated
+  permissions."
+  - The model asked for escalation. The client got
+    `item/commandExecution/requestApproval` with the reason "May I commit
+    the approved memory change and stage its project pointer?".
+  - The first approved command was the bare `gitlore-commit`, which exited
+    127 (no PATH alias under a temporary home). The second, by path, exited
+    0. The memory log gained "Record the project test command", and the
+    parent showed `M  memory` staged.
+  - **A third request was not asked for.** The model then requested
+    `gitlore-push` (reason "May I publish the approved memory commit…") and,
+    once accepted, published. Nobody had asked for the push. This was
+    gitlore's skill acting under Codex, not this repository's directive.
+
+**Result.** At Codex's interactive defaults, the memory commit needs an
+escalation and nothing prompts for one unless the agent is told the commit
+needs it. Told so, it asks and the commit lands. The open remedy is settled:
+the directive must say it. A `with-commit` commit act also writes `.git` and
+is covered by the same finding, though it was not run.
+
 ## Defects
 
 None in this repository blocked a check. Findings for the port:
@@ -184,12 +235,20 @@ None in this repository blocked a check. Findings for the port:
    act under `with-commit`. The design node's Codex section is silent on
    this. Two remedies are open: the user approves an escalation or runs
    Codex with a writable `.git`, or the directive tells the agent the commit
-   needs one. This is a design question, not a fix taken here.
+   needs one. Check 4b settles this for the directive: no escalation prompt
+   comes unless the agent asks for one.
 2. **The closing line came early.** The model printed it alongside the
    approval request rather than after the approval (one observation, model
-   `gpt-6.1-terra`).
+   `gpt-6.1-terra`; it did not recur in either run of check 4b).
+3. **gitlore pushed without being asked (check 4b, run 2).** After the commit,
+   the model asked for an escalated `gitlore-push` and published. This is
+   gitlore's behaviour under Codex. If it is filed anywhere, it goes in
+   gitlore's inbox, not here.
 
 ## Cleanup
+
+Check 4b's `/tmp/claude-1000/cxint/` was deleted whole after its section was
+written, in the same way as below.
 
 `/tmp/claude-1000/cxsmoke/` was deleted whole after this report was written:
 the isolated `CODEX_HOME` with its `auth.json` copy, both marketplaces, both
