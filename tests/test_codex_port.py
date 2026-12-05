@@ -233,3 +233,48 @@ def test_a_symlinked_file_is_absent(
         assert rest == f"\n{TODO}\n\nNo task frame.\n"
     else:
         assert rest == f"\n{TASK}\n\nNo todo.\n"
+
+
+def test_a_session_cwd_below_the_root_gets_the_frame(
+    plugin: Path, project: Path, tmp_path: Path
+) -> None:
+    """The checkpoint writes at the project root; a session started in a
+    subdirectory finds the files by walking up to it."""
+    (project / ".git").mkdir()
+    (project / "TASK.md").write_text(TASK + "\n")
+    (project / "TODO.md").write_text(TODO + "\n")
+    below = project / "sub" / "deeper"
+    below.mkdir(parents=True)
+    rest = context(load_frame(plugin, below, tmp_path))
+    assert rest == f"\n{TASK}\n\n{TODO}\n"
+
+
+def test_the_nearest_root_wins_over_the_git_root(
+    plugin: Path, project: Path, tmp_path: Path
+) -> None:
+    """A directory holding TASK.md is a root, as the checkpoint judges one: the
+    walk stops there, and the git root's files stay out."""
+    (project / ".git").mkdir()
+    (project / "TASK.md").write_text("## Current task\n\nOUTER TASK\n")
+    (project / "TODO.md").write_text("## Remaining\n\n- OUTER TODO\n")
+    nested = project / "sub"
+    nested.mkdir()
+    (nested / "TASK.md").write_text(TASK + "\n")
+    below = nested / "deeper"
+    below.mkdir()
+    rest = context(load_frame(plugin, below, tmp_path))
+    assert rest == f"\n{TASK}\n\nNo todo.\n"
+
+
+def test_no_root_above_the_cwd_prints_nothing(
+    plugin: Path, project: Path, tmp_path: Path
+) -> None:
+    """No ancestor holds `.git`, TASK.md or TODO.md: the walk ends at the
+    filesystem root and the hook prints nothing, exiting 0."""
+    below = project / "sub"
+    below.mkdir()
+    for d in (below, *below.parents):
+        assert not (d / ".git").exists(), d
+        assert not (d / "TASK.md").is_file(), d
+        assert not (d / "TODO.md").is_file(), d
+    assert load_frame(plugin, below, tmp_path) == ""
