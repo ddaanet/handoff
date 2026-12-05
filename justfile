@@ -46,7 +46,7 @@ check-versions:
 # Manifests, settings, plugin validation, mod tests, shellcheck; skipped while its inputs are unchanged
 check-plugin:
     #!{{ plugin_dev_gate_prolog }}
-    sentinel-guard check-plugin .claude-plugin .claude/settings.json .gitignore bin hooks scripts skills tests
+    sentinel-guard check-plugin .claude-plugin .claude/settings.json .gitignore bin hooks scripts skills tests codex-plugin
     jq . .claude-plugin/plugin.json > /dev/null
     jq . hooks/hooks.json > /dev/null
     jq . .claude/settings.json > /dev/null
@@ -61,7 +61,7 @@ python_files := "scripts/*.py tests/*.py agent-plugin/scripts/*.py"
 # Python lint + type checks and the bats + pytest suites; skipped while its inputs are unchanged
 check-code:
     #!{{ plugin_dev_gate_prolog }}
-    sentinel-guard check-code .gitignore bin hooks scripts tests pyproject.toml uv.lock agent-plugin/scripts agent-plugin/skills
+    sentinel-guard check-code .gitignore bin hooks scripts tests pyproject.toml uv.lock agent-plugin/scripts agent-plugin/skills codex-plugin
     ruff check
     ruff format --check
     docformatter --check {{ python_files }}
@@ -70,6 +70,11 @@ check-code:
     plugin-dev/run-bats.sh tests/*.bats
     pytest
     record-sentinel
+
+# Generate the Codex tree's skills and hook library into codex-plugin/; the
+# dist build and dogfood run it in a copy of the tree.
+build:
+    python3 scripts/build_codex.py
 
 # The port tree: canonical scripts/ -> the caller skills' copies (every skill
 # carrying a checkpoint.py).

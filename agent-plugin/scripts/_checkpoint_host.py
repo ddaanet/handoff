@@ -2,8 +2,10 @@
 
 The one module a host's tree overrides: `closing_directive` takes its lead-in
 and command line from here, so a host whose `/compact` differs swaps this file
-and nothing else. Vibe appends the command's argument to its builtin summary
-request, and agy takes the same argument.
+and nothing else. This is the shared value, a `/compact` taking a direction:
+Vibe appends the command's argument to its builtin summary request, and agy
+takes the same argument. A host whose `/compact` takes none, such as Codex,
+ships its own module in its place.
 """
 
 COMPACT_LEAD = (

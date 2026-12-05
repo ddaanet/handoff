@@ -30,3 +30,6 @@ __pycache__/
 # it creates at the root, extending them.
 /.claude-plugin/types/
 /tsconfig.json
+# The Codex tree's generated files, written by `just build` (scripts/build_codex.py).
+/codex-plugin/skills/
+/codex-plugin/hooks/_checkpoint_lib.py

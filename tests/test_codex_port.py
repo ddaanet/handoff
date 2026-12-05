@@ -1,0 +1,235 @@
+"""The Codex tree: the build's output, and the SessionStart frame loader.
+
+`scripts/build_codex.py` generates the Codex skills and the hook's library into
+an output root; every test builds into a temp directory, never into the working
+tree, whose generated files are gitignored and may be stale. The loader runs
+from such a build, as Codex runs it: the command read from `hooks/hooks.json`
+under `sh`, `PLUGIN_ROOT` set, the payload on stdin and the process cwd away
+from the payload's `cwd`.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import conftest
+import pytest
+
+REPO = Path(__file__).resolve().parent.parent
+CODEX = REPO / "codex-plugin"
+PORT = REPO / "agent-plugin"
+BUILD = REPO / "scripts" / "build_codex.py"
+SKILLS = tuple(sorted(p.parent.name for p in (PORT / "skills").glob("*/SKILL.md")))
+CHECKPOINT_SKILLS = tuple(
+    sorted(p.parent.name for p in (PORT / "skills").glob("*/checkpoint.py"))
+)
+MODULES = tuple(sorted(p.name for p in (PORT / "scripts").glob("*.py")))
+HOST = "_checkpoint_host.py"
+# The committed hook files a build sits beside in the shipped tree.
+HOOK_FILES = ("hooks.json", "load_frame.py")
+
+TASK = "## Current task\n\nPort the handoff plugin to Codex."
+TODO = "## Open decisions\n\n- None left.\n\n## Remaining\n\n- Run the gates."
+HEADER = re.compile(r"# Task — \d{4}-\d\d-\d\d \d\d:\d\d:\d\d [+-]\d{4}")
+
+
+def build(out: Path) -> Path:
+    """Run the build into `out` and return the Codex tree it wrote."""
+    result = subprocess.run(
+        [sys.executable, str(BUILD), str(out)],
+        cwd=REPO,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    return out / "codex-plugin"
+
+
+@pytest.fixture
+def built(tmp_path: Path) -> Path:
+    """A build into a temp root that held stale `__pycache__` directories."""
+    out = tmp_path / "out"
+    for stale in ("hooks", "skills/handoff"):
+        cache = out / "codex-plugin" / stale / "__pycache__"
+        cache.mkdir(parents=True)
+        (cache / "stale.cpython-313.pyc").write_bytes(b"\0")
+    return build(out)
+
+
+def test_the_build_yields_the_skills_and_the_hook_module(built: Path) -> None:
+    assert SKILLS == ("autoname", "handoff", "pending", "precompact")
+    generated = tuple(sorted(p.name for p in (built / "skills").iterdir()))
+    assert generated == SKILLS
+    for skill in SKILLS:
+        assert (built / "skills" / skill / "SKILL.md").read_bytes() == (
+            PORT / "skills" / skill / "SKILL.md"
+        ).read_bytes(), skill
+    assert (built / "hooks" / "_checkpoint_lib.py").is_file()
+    assert not list(built.rglob("__pycache__"))
+
+
+def test_the_generated_modules_are_the_shared_ones_but_the_host(built: Path) -> None:
+    """Each checkpoint skill holds the port's modules, `_checkpoint_host.py`
+    being the Codex one; a skill without a checkpoint holds its SKILL.md alone;
+    the hook's library is the Claude loader's."""
+    assert CHECKPOINT_SKILLS == ("autoname", "handoff", "precompact")
+    assert HOST in MODULES
+    for skill in SKILLS:
+        assert (built / "skills" / skill).is_dir(), skill
+        names = tuple(sorted(p.name for p in (built / "skills" / skill).iterdir()))
+        if skill not in CHECKPOINT_SKILLS:
+            assert names == ("SKILL.md",), skill
+            continue
+        assert names == tuple(sorted((*MODULES, "SKILL.md"))), skill
+        for module in MODULES:
+            source = CODEX / HOST if module == HOST else PORT / "scripts" / module
+            assert (built / "skills" / skill / module).read_bytes() == (
+                source.read_bytes()
+            ), f"skills/{skill}/{module}"
+    assert (built / "hooks" / "_checkpoint_lib.py").read_bytes() == (
+        REPO / "scripts" / "_checkpoint_lib.py"
+    ).read_bytes()
+
+
+def test_precompact_from_the_build_ends_on_the_bare_compact(
+    built: Path, tmp_path: Path
+) -> None:
+    project = conftest.make_repo(tmp_path)
+    assert (built / "skills/precompact/checkpoint.py").is_file()
+    result = conftest.run_checkpoint(
+        project,
+        {
+            "skill": "precompact",
+            "commit": "without-commit",
+            "task": TASK,
+            "todo": {"action": "keep"},
+        },
+        command=(sys.executable, str(built / "skills/precompact/checkpoint.py")),
+        with_session_id=False,
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == (
+        "Once everything above is done, end on one line, the command the user"
+        " types to compact:\n`/compact`\n"
+    )
+
+
+@pytest.fixture
+def plugin(built: Path) -> Path:
+    """The build with the committed hook files beside its generated module."""
+    for name in HOOK_FILES:
+        shutil.copy2(CODEX / "hooks" / name, built / "hooks" / name)
+    return built
+
+
+@pytest.fixture
+def project(tmp_path: Path) -> Path:
+    """The session cwd the payload names."""
+    root = tmp_path / "project dir"
+    root.mkdir()
+    return root
+
+
+def load_frame(plugin: Path, project: Path, tmp_path: Path) -> str:
+    """Run the SessionStart hook as Codex does and return its stdout."""
+    config = json.loads((plugin / "hooks" / "hooks.json").read_text())
+    (group,) = config["hooks"]["SessionStart"]
+    assert group["matcher"] == "startup|clear|compact"
+    (hook,) = group["hooks"]
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir(exist_ok=True)
+    payload = {
+        "session_id": "thread-1",
+        "cwd": str(project),
+        "hook_event_name": "SessionStart",
+        "source": "startup",
+    }
+    result = subprocess.run(
+        ["sh", "-c", hook["command"]],
+        cwd=elsewhere,
+        input=json.dumps(payload),
+        env={**os.environ, "PLUGIN_ROOT": str(plugin)},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stderr == ""
+    return result.stdout
+
+
+def context(stdout: str) -> str:
+    """The additionalContext of a SessionStart output, its header checked."""
+    assert stdout, "the hook printed nothing"
+    output = json.loads(stdout)
+    assert set(output) == {"hookSpecificOutput"}
+    specific = output["hookSpecificOutput"]
+    assert specific["hookEventName"] == "SessionStart"
+    text: str = specific["additionalContext"]
+    header, _, rest = text.partition("\n")
+    assert HEADER.fullmatch(header), header
+    return rest
+
+
+def test_the_frame_holds_both_files(
+    plugin: Path, project: Path, tmp_path: Path
+) -> None:
+    """Each file inlined under the header, its trailing newlines dropped."""
+    (project / "TASK.md").write_text(TASK + "\n\n")
+    (project / "TODO.md").write_text(TODO + "\n")
+    rest = context(load_frame(plugin, project, tmp_path))
+    assert rest == f"\n{TASK}\n\n{TODO}\n"
+
+
+def test_the_frame_names_a_missing_todo(
+    plugin: Path, project: Path, tmp_path: Path
+) -> None:
+    (project / "TASK.md").write_text(TASK + "\n")
+    rest = context(load_frame(plugin, project, tmp_path))
+    assert rest == f"\n{TASK}\n\nNo todo.\n"
+
+
+def test_the_frame_names_a_missing_task(
+    plugin: Path, project: Path, tmp_path: Path
+) -> None:
+    """A task file of headings alone has no body and counts as missing."""
+    (project / "TASK.md").write_text("## Current task\n\n")
+    (project / "TODO.md").write_text(TODO + "\n")
+    rest = context(load_frame(plugin, project, tmp_path))
+    assert rest == f"\n{TODO}\n\nNo task frame.\n"
+
+
+def test_neither_file_with_a_body_prints_nothing(
+    plugin: Path, project: Path, tmp_path: Path
+) -> None:
+    (project / "TODO.md").write_text("## Open decisions\n\n## Remaining\n")
+    assert load_frame(plugin, project, tmp_path) == ""
+
+
+@pytest.mark.parametrize("linked", ["TASK.md", "TODO.md"])
+def test_a_symlinked_file_is_absent(
+    plugin: Path, project: Path, tmp_path: Path, linked: str
+) -> None:
+    """A link is never followed, though its target has a body: the half it
+    stands for is missing, and the other half still loads."""
+    target = tmp_path / "target.md"
+    target.write_text("## Current task\n\nLINKED TARGET\n")
+    texts = {"TASK.md": TASK, "TODO.md": TODO}
+    for name, text in texts.items():
+        if name == linked:
+            (project / name).symlink_to(target)
+        else:
+            (project / name).write_text(text + "\n")
+    rest = context(load_frame(plugin, project, tmp_path))
+    assert "LINKED TARGET" not in rest
+    if linked == "TASK.md":
+        assert rest == f"\n{TODO}\n\nNo task frame.\n"
+    else:
+        assert rest == f"\n{TASK}\n\nNo todo.\n"
