@@ -220,6 +220,7 @@ def test_the_compact_line_is_a_module_swap(project: Path, tmp_path: Path) -> Non
         'COMPACT_LEAD = "Once everything above is done, end on one line,'
         ' the command the user types to compact:"\n'
         'COMPACT_COMMAND = "`/compact`"\n'
+        'COMMIT_ESCALATION = ""\n'
     )
     result = conftest.run_checkpoint(
         project,
@@ -363,6 +364,13 @@ def test_memory_directive_names_the_dirty_submodule(tmp_path: Path) -> None:
     closing = out.index("type `/clear`")
     assert memory < commit < closing
     assert out.rstrip("\n").splitlines()[-1].startswith("Written — type `/clear`")
+    # The shared host module's escalation sentence is empty: Vibe and agy get
+    # neither directive extended.
+    assert "escalated" not in out
+    assert (
+        "Commit them through the gitlore:commit skill: invoke it before "
+        "drafting a summary, and follow it.\n" in out
+    )
 
 
 def test_root_check_refuses_a_non_project_cwd(tmp_path: Path) -> None:

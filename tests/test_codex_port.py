@@ -123,6 +123,59 @@ def test_precompact_from_the_build_ends_on_the_bare_compact(
     )
 
 
+ESCALATION = (
+    "The commit writes the project .git, which your sandbox mounts read-only,"
+    " so run it with escalated permissions."
+)
+
+
+def test_the_memory_directive_and_the_commit_act_ask_for_escalation(
+    built: Path, tmp_path: Path
+) -> None:
+    """Under Codex both commit-making directives end on the escalation
+    sentence: the memory directive after its gitlore:commit instruction, the
+    commit act after its last sentence, so each is read before its commit."""
+    project = conftest.make_gitlore_repo(tmp_path)
+    conftest.dirty_memory(project)
+    result = conftest.run_checkpoint(
+        project,
+        {
+            "skill": "handoff",
+            "commit": "with-commit",
+            "rename": "Some Title",
+            "task": TASK,
+            "todo": TODO,
+        },
+        command=(sys.executable, str(built / "skills/handoff/checkpoint.py")),
+        with_session_id=False,
+    )
+    assert result.returncode == 0, result.stderr
+    out = result.stdout
+    assert out.count(ESCALATION) == 2
+    assert f"drafting a summary, and follow it. {ESCALATION}\n" in out
+    assert f"do not attempt it again. {ESCALATION}\n" in out
+    assert out.index(ESCALATION) < out.index("make the commit the request")
+
+
+def test_the_commit_act_alone_asks_for_escalation(built: Path, tmp_path: Path) -> None:
+    """With no memory owed, the with-commit act still carries the sentence."""
+    project = conftest.make_repo(tmp_path)
+    result = conftest.run_checkpoint(
+        project,
+        {
+            "skill": "precompact",
+            "commit": "with-commit",
+            "task": TASK,
+            "todo": {"action": "keep"},
+        },
+        command=(sys.executable, str(built / "skills/precompact/checkpoint.py")),
+        with_session_id=False,
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.count(ESCALATION) == 1
+    assert f"do not attempt it again. {ESCALATION}\n" in result.stdout
+
+
 @pytest.fixture
 def plugin(built: Path) -> Path:
     """The build with the committed hook files beside its generated module."""

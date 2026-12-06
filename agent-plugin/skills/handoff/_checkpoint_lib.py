@@ -18,7 +18,7 @@ import sys
 from pathlib import Path
 from typing import NamedTuple, NoReturn
 
-from _checkpoint_host import COMPACT_COMMAND, COMPACT_LEAD
+from _checkpoint_host import COMMIT_ESCALATION, COMPACT_COMMAND, COMPACT_LEAD
 
 
 def _printf_lines(*args: str) -> str:
@@ -169,8 +169,10 @@ def memory_directive(root: str) -> str:
         "",
         status,
         "",
-        "Commit them through the gitlore:commit skill: invoke it before drafting a "
-        "summary, and follow it.",
+        _escalated(
+            "Commit them through the gitlore:commit skill: invoke it before "
+            "drafting a summary, and follow it."
+        ),
     )
 
 
@@ -197,7 +199,16 @@ def commit_directive(*, memory: bool = False) -> str:
         "an item in `todo`. If that run asks for a memory commit that already "
         "failed or was declined, count it as done and do not attempt it again."
     )
-    return _printf_lines(sentence)
+    return _printf_lines(_escalated(sentence))
+
+
+def _escalated(text: str) -> str:
+    """Return text followed by the host's escalation sentence, if it has one.
+
+    The sentence ends the memory directive and the commit act, after what they
+    ask, so it reads as the condition the commit runs under.
+    """
+    return f"{text} {COMMIT_ESCALATION}" if COMMIT_ESCALATION else text
 
 
 def rename_directive(title: str) -> str:

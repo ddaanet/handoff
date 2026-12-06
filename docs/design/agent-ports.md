@@ -64,7 +64,9 @@ The consequences, kept together so the shape reads in one place:
   the user only in the reply after the approval, once the memory commit (and
   any commit the ask implies) is made.
 - **Memory rides gitlore.** The memory directive is the Claude text, sending
-  the agent to `gitlore:commit`. Step 1 of the two boundary skills differs
+  the agent to `gitlore:commit`, followed by the host's escalation sentence
+  (`COMMIT_ESCALATION` in `_checkpoint_host.py`), which also ends the commit
+  act; the shared value is empty, and only Codex sets one. Step 1 of the two boundary skills differs
   from Claude's, which writes auto-memory directly: it writes durable facts
   through `gitlore:memory-writing`, is the only work before the checkpoint
   bar that of a release the request runs, and commits no memory. Under with-commit the commit act names the memory
@@ -101,7 +103,8 @@ for the user to paste: both files survive the compaction on disk. Vibe's TUI
 `/compact [instructions]`), appended to the builtin summary request; agy
 takes the same argument. The direction (`COMPACT_DIRECTION` in
 `_checkpoint_host.py`, the module that holds the closing line's `/compact`
-text and the one a host with a different `/compact` overrides) says the two
+text and the escalation sentence, and the one a host that differs in either
+overrides) says the two
 files are the task frame and must not be reproduced, asks the summary for the
 current task and next action as the conversation stands, and says the next
 turn first reads both files from disk.
@@ -246,12 +249,23 @@ decisions: `plans/2026-12-05-codex-port.md`.
   two files only compensates for a host with no SessionStart injection, which
   Codex has, so `precompact` ends on `/compact` alone. The transitions stay
   user-run, as under the other ports.
+- **The commits ask for escalation.** Codex's `workspace-write` sandbox mounts
+  the project's `.git` read-only, so the memory commit and the `with-commit`
+  commit fail sandboxed, and the agent asks to escalate only when told to.
+  The memory directive and the commit act each end on "The commit writes the
+  project .git, which your sandbox mounts read-only, so run it with escalated
+  permissions." With the sentence in the memory directive, the agent asked
+  for escalation before its first commit attempt in 3 live runs of 3; the
+  commit landed in 1, the other two exiting 127 on a bare `gitlore-commit`
+  that did not resolve, which is gitlore's reach and not this sentence's.
+  The commit act's half was not run live. Evidence:
+  `plans/reports/2026-12-05-codex-live-smoke.md`, checks 4b and 4c.
 - **The build.** The committed `codex-plugin/` holds the manifest, the hook and
   its config, and `_checkpoint_host.py`, the Codex value of the host seam.
   `just build` runs `scripts/build_codex.py`, which writes the rest from
   committed files: `skills/<name>/` for the four skills of `agent-plugin/skills/`
   (the checkpoint skills with the modules of `agent-plugin/scripts/`, the host
-  module being the Codex one) and `hooks/_checkpoint_lib.py`, the library
+  module being the Codex one: the bare `/compact` and the escalation sentence) and `hooks/_checkpoint_lib.py`, the library
   `load_frame.py` imports. Those are gitignored, so the skills are generated
   rather than a third copy to keep in step. `dist.include` lists
   `codex-plugin`, so the dist build, which runs `build` in a scratch copy,

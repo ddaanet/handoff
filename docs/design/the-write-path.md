@@ -302,4 +302,5 @@ payload (FR2) and returns the transition and the two halves' actions, writing
 nothing; `_checkpoint_plan.py` resolves each half to a plan and applies
 the plans; `_checkpoint_lib.py` holds what the
 others import and the emptiness rule's CLI; `_checkpoint_host.py` holds the
-`/compact` text of the precompact closing line.
+`/compact` text of the precompact closing line and the escalation sentence
+that ends the memory directive and the commit act.
