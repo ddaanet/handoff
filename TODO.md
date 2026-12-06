@@ -4,7 +4,6 @@
 - Whether the port's `pending` skill always reads `TODO.md` once, instead of having the agent judge whether the copy in context is whole and current. Cost: one small read per call.
 - Whether the port skills' frontmatter gets its own recipe, `bash plugin-dev/check-frontmatter.sh agent-plugin`, replacing the frontmatter test in tests/test_port_checkpoint.py, with the `check-code` input narrowed to `agent-plugin/skills/*.py`. Today a prose edit to a port skill reruns the linters, bats and pytest.
 - The marketplace repo's name: `claude-plugins` is at odds with it also serving Codex. My human partner floated one marketplace under a vendor-neutral name with "agents" in it. Recommended, pending their call: `ddaanet/agent-plugins`; evidence plans/reports/2026-12-05-marketplace-naming.md. Step 6 of plans/2026-12-05-codex-port.md waits on it.
-
 - Whether to drop a note in gitlore's inbox: under Codex, gitlore pushed unasked after the commit (checks 4b and 4c), and a sandboxed `gitlore-push` exited 0 printing "every store was already up to date" after a read-only FETCH_HEAD error, a false success. Evidence: plans/reports/2026-12-05-codex-live-smoke.md, check 4c.
 
 ## Remaining

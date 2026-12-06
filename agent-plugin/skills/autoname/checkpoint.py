@@ -19,11 +19,11 @@ memory directive is the only seam left to other machinery.
 
 Validating the payload lives in _checkpoint_payload.py, resolving the two halves
 to file plans and applying them in _checkpoint_plan.py, and the directive texts
-in _checkpoint_lib.py, the `/compact` text of its closing line in
-_checkpoint_host.py. The same five files ship inside each caller skill directory
-(handoff, precompact, autoname); `just sync-checkpoint` copies them from here,
-and tests/test_port_checkpoint.py asserts the copies identical, so this
-directory is the one that gets edited.
+in _checkpoint_lib.py, the `/compact` text of its closing line and the
+escalation sentence in _checkpoint_host.py. The same five files ship inside each
+caller skill directory (handoff, precompact, autoname); `just sync-checkpoint`
+copies them from here, and tests/test_port_checkpoint.py asserts the copies
+identical, so this directory is the one that gets edited.
 """
 
 from __future__ import annotations

@@ -65,8 +65,8 @@ The consequences, kept together so the shape reads in one place:
   any commit the ask implies) is made.
 - **Memory rides gitlore.** The memory directive is the Claude text, sending
   the agent to `gitlore:commit`, followed by the host's escalation sentence
-  (`COMMIT_ESCALATION` in `_checkpoint_host.py`), which also ends the commit
-  act; the shared value is empty, and only Codex sets one. Step 1 of the two boundary skills differs
+  (`COMMIT_ESCALATION` in `_checkpoint_host.py`), which also follows the commit
+  act's first sentence; the shared value is empty, and only Codex sets one. Step 1 of the two boundary skills differs
   from Claude's, which writes auto-memory directly: it writes durable facts
   through `gitlore:memory-writing`, is the only work before the checkpoint
   bar that of a release the request runs, and commits no memory. Under with-commit the commit act names the memory
@@ -252,13 +252,14 @@ decisions: `plans/2026-12-05-codex-port.md`.
 - **The commits ask for escalation.** Codex's `workspace-write` sandbox mounts
   the project's `.git` read-only, so the memory commit and the `with-commit`
   commit fail sandboxed, and the agent asks to escalate only when told to.
-  The memory directive and the commit act each end on "The commit writes the
-  project .git, which your sandbox mounts read-only, so run it with escalated
-  permissions." With the sentence in the memory directive, the agent asked
-  for escalation before its first commit attempt in 3 live runs of 3; the
-  commit landed in 1, the other two exiting 127 on a bare `gitlore-commit`
-  that did not resolve, which is gitlore's reach and not this sentence's.
-  The commit act's half was not run live. Evidence:
+  The memory directive ends on, and the commit act's first sentence is followed
+  by, "The commit writes the project .git, which your sandbox mounts
+  read-only, so run it with escalated permissions." The sentence sat in the
+  memory directive only in the live runs: the agent asked for escalation
+  before its first commit attempt in 3 runs of 3; the commit landed in 1, the
+  other two exiting 127 on a bare `gitlore-commit`, run 1 with no alias or
+  PATH entry, run 3's cause not established. The commit act's half was not
+  run live. Evidence:
   `plans/reports/2026-12-05-codex-live-smoke.md`, checks 4b and 4c.
 - **The build.** The committed `codex-plugin/` holds the manifest, the hook and
   its config, and `_checkpoint_host.py`, the Codex value of the host seam.

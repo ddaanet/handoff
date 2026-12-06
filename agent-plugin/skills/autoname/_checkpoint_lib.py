@@ -188,10 +188,12 @@ def commit_directive(*, memory: bool = False) -> str:
     again.
     """
     staged = " and the memory gitlink `gitlore:commit` staged" if memory else ""
-    sentence = (
+    sentence = _escalated(
         "Once everything above is done, make the commit the request called for, "
-        f"including any change to `TASK.md` and `TODO.md`{staged}. When the "
-        "request called for a release, the release commit is that "
+        f"including any change to `TASK.md` and `TODO.md`{staged}."
+    )
+    sentence += (
+        " When the request called for a release, the release commit is that "
         "commit: run the release, and commit beforehand only those of these "
         "changes it would not take. If the release fails or never runs, and you "
         "are not retrying it now, run `checkpoint.py` again with "
@@ -199,14 +201,15 @@ def commit_directive(*, memory: bool = False) -> str:
         "an item in `todo`. If that run asks for a memory commit that already "
         "failed or was declined, count it as done and do not attempt it again."
     )
-    return _printf_lines(_escalated(sentence))
+    return _printf_lines(sentence)
 
 
 def _escalated(text: str) -> str:
     """Return text followed by the host's escalation sentence, if it has one.
 
-    The sentence ends the memory directive and the commit act, after what they
-    ask, so it reads as the condition the commit runs under.
+    The sentence follows the instruction to commit, the memory directive's whole
+    and the commit act's first sentence, so it binds to the commit and not to
+    what the act says after it.
     """
     return f"{text} {COMMIT_ESCALATION}" if COMMIT_ESCALATION else text
 

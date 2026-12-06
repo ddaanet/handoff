@@ -2,12 +2,12 @@
 
 The one module a host's tree overrides: `closing_directive` takes the precompact
 closing line's lead-in and command from here, and the memory directive and the
-commit act end on `COMMIT_ESCALATION`, so a host that differs swaps this file
-and nothing else. This is the shared value: a `/compact` taking a direction,
-which Vibe appends to its builtin summary request and agy takes the same way,
-and no escalation sentence. A host whose `/compact` takes none, or whose sandbox
-keeps the commit from writing `.git`, such as Codex, ships its own module in its
-place.
+commit act carry `COMMIT_ESCALATION` after their commit instruction, so a host
+that differs swaps this file and nothing else. This is the shared value: a
+`/compact` taking a direction, which Vibe appends to its builtin summary request
+and agy takes the same way, and no escalation sentence. A host whose `/compact`
+takes none, or whose sandbox keeps the commit from writing `.git`, such as
+Codex, ships its own module in its place.
 """
 
 COMPACT_LEAD = (

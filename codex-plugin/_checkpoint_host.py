@@ -6,7 +6,7 @@ command; the frame reaches the compacted session through the SessionStart hook,
 which a direction would only duplicate. Codex's `workspace-write` sandbox mounts
 the project's `.git` read-only, so a commit fails there unless it runs
 escalated, and the agent asks for that only when told: the memory directive and
-the commit act end on the sentence that tells it.
+the commit act carry the sentence that tells it, after their commit instruction.
 """
 
 COMPACT_LEAD = (

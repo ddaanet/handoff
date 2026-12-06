@@ -132,9 +132,10 @@ ESCALATION = (
 def test_the_memory_directive_and_the_commit_act_ask_for_escalation(
     built: Path, tmp_path: Path
 ) -> None:
-    """Under Codex both commit-making directives end on the escalation
-    sentence: the memory directive after its gitlore:commit instruction, the
-    commit act after its last sentence, so each is read before its commit."""
+    """Under Codex both commit-making directives carry the escalation
+    sentence right after their commit instruction: the memory directive after
+    its gitlore:commit instruction, the commit act after its first sentence,
+    before the release and re-run sentences it must not attach to."""
     project = conftest.make_gitlore_repo(tmp_path)
     conftest.dirty_memory(project)
     result = conftest.run_checkpoint(
@@ -153,8 +154,12 @@ def test_the_memory_directive_and_the_commit_act_ask_for_escalation(
     out = result.stdout
     assert out.count(ESCALATION) == 2
     assert f"drafting a summary, and follow it. {ESCALATION}\n" in out
-    assert f"do not attempt it again. {ESCALATION}\n" in out
+    assert (
+        "and the memory gitlink `gitlore:commit` staged. "
+        f"{ESCALATION} When the request called for a release" in out
+    )
     assert out.index(ESCALATION) < out.index("make the commit the request")
+    assert f"attempt it again. {ESCALATION}" not in out
 
 
 def test_the_commit_act_alone_asks_for_escalation(built: Path, tmp_path: Path) -> None:
@@ -173,7 +178,11 @@ def test_the_commit_act_alone_asks_for_escalation(built: Path, tmp_path: Path) -
     )
     assert result.returncode == 0, result.stderr
     assert result.stdout.count(ESCALATION) == 1
-    assert f"do not attempt it again. {ESCALATION}\n" in result.stdout
+    assert (
+        f"and `TODO.md`. {ESCALATION} When the request called for a release"
+        in result.stdout
+    )
+    assert f"attempt it again. {ESCALATION}" not in result.stdout
 
 
 @pytest.fixture
