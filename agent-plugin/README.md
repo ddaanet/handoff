@@ -31,7 +31,10 @@ session.
   The read is a tool result in the history, so an edit to either file during
   the session does not change what precedes it. After a `/compact`, the
   `/compact` line `precompact` prints already tells the next turn to read both
-  files.
+  files. The read line fires only at a session's first prompt, so after a
+  bare `/compact` or the host's automatic compaction nothing re-reads them:
+  ask the agent to re-read `TASK.md` and `TODO.md`, or run `precompact` before
+  compacting.
 - **One manifest, one write path.** `checkpoint.py` and its three modules
   live in `scripts/` of the installed plugin and a copy ships inside each
   caller skill directory, invoked through the base directory: the directory
@@ -127,7 +130,11 @@ the system prompt, but this plugin does not use them: an edit to `TASK.md` or
 `TODO.md` during a session then changes the system prompt, which by prefix
 caching probably voids the prompt cache for the rest of the conversation, and
 both files are edited mid-session. The read line keeps the frame in history,
-where an edit does not touch it.
+where an edit does not touch it. If you set up the earlier
+`@[Task frame](TASK.md)` and `@[Todo list](TODO.md)` lines, delete them from
+`AGENTS.md`: they keep a system-prompt copy that voids the prompt cache on
+every edit. The read line is not yet run live under agy; Vibe uses the same
+line.
 
 ### Memory
 

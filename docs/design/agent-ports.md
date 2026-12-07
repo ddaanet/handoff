@@ -116,6 +116,12 @@ current task and next action as the conversation stands, and says the next
 turn first reads both files from disk.
 No focus field exists: a user who wants one adds it to the pasted line.
 
+The read line fires only at a session's first prompt, so a compaction not run
+through the pasted line (a bare `/compact`, the host's automatic compaction)
+leaves nothing to re-read the files; the user asks the agent to, or runs
+`precompact` first. This changes from agy's includes, which survived any
+compaction.
+
 This replaced an installed `compaction_prompt_id` prompt under Vibe. Plugins
 cannot execute a prompt, and that prompt replaced the whole builtin summary
 request, had to be installed and refreshed by hand, and broke config
@@ -194,7 +200,8 @@ validation when its file was missing. A direction on the user's own
   `~/.gemini/config/plugins/autodrive-handoff`, and a second run replaced the
   installation and dropped stale files. Live, 2026-12-01: the absent-include
   literal, a 5.7 KB include inlined whole, and SessionStart not firing on
-  `/compact`. Docs only: the 24,000-byte and 20,000-token limits.
+  `/compact`. Docs only, and limits of the includes no longer used: the
+  24,000-byte and 20,000-token limits.
 - **Verification of the memory seam, live, 2026-12-02**, headless `agy -p`
   1.5.21 over three turns, gitlore 0.16.1 as a workspace copy and no gitlore
   directory on PATH: the dirty `gitlore-memory` submodule drew the memory
