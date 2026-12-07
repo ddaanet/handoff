@@ -18,7 +18,6 @@ from typing import Any
 
 import conftest
 import pytest
-import yaml
 from conftest import dirty_memory, make_gitlore_repo, make_repo, run_git
 
 # The repo top level, as check-size reserves for the toolkit: the tests run
@@ -138,20 +137,6 @@ def test_composing_failure_precedes_the_first_write(tmp_path: Path) -> None:
     assert result.returncode != 0
     assert not (repo / "TASK.md").exists()
     assert not (repo / "TODO.md").exists()
-
-
-def test_every_skill_frontmatter_is_yaml_with_string_name_and_description() -> None:
-    """No gate reads the port skills' frontmatter: parse each as YAML."""
-    skills = sorted((VIBE / "skills").glob("*/SKILL.md"))
-    assert skills
-    for skill in skills:
-        lines = skill.read_text().splitlines()
-        assert lines[0] == "---", skill
-        end = lines.index("---", 1)
-        meta = yaml.safe_load("\n".join(lines[1:end]))
-        assert isinstance(meta, dict), skill
-        assert isinstance(meta.get("name"), str), skill
-        assert isinstance(meta.get("description"), str), skill
 
 
 def test_claude_continue_key_is_unknown(project: Path) -> None:

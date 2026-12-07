@@ -195,9 +195,10 @@ pytest runs off a uv-managed venv that direnv activates (`.envrc` exports
 `just validate-plugin` and `just mod-smoke`, needs `dangerouslyDisableSandbox`.
 
 - `just precommit` — the gate, run before every commit; needs the venv. It
-  depends on `check-plugin` and `check-code`, cached gates that skip while
-  their inputs are unchanged (`PLUGIN_DEV_GATE_FORCE=1` runs them regardless),
-  and on `check-refs`, `check-size`, `check-frontmatter`, `check-modes` and
+  depends on `check-plugin`, `check-code` and `check-frontmatter-port` (the
+  same frontmatter check over `agent-plugin/skills/`, which the root one never
+  sees), cached gates that skip while their inputs are unchanged
+  (`PLUGIN_DEV_GATE_FORCE=1` runs them regardless), and on `check-refs`, `check-size`, `check-frontmatter`, `check-modes` and
   `check-versions` (the three manifests' coupling),
   uncached checks that run every time: Markdown links, the toolkit's byte caps
   (20000, 10000 for a `SKILL.md`), that each `SKILL.md`'s frontmatter is YAML

@@ -23,7 +23,9 @@ toolkit, vendored at `plugin-dev/` via `git subtree`. Rationale:
   scripts, and runs the handoff-specific hook + pytest suites, then the
   toolkit's `check-refs`, `check-size` and `check-frontmatter`, the second
   reading the root `size.exempt` for the files kept over its byte caps and the
-  third refusing a skill whose frontmatter is not YAML; its
+  third refusing a skill whose frontmatter is not YAML (a cached
+  `check-frontmatter-port` runs the same script over `agent-plugin/`, which
+  the root check does not read); its
   `prerelease` is exactly `precommit`. The indirection exists so a
   plugin whose release gate is wider than its commit gate — slow or
   paid checks — can widen `prerelease` without slowing every commit.

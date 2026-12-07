@@ -8,8 +8,8 @@ export PLUGIN_DEV_GATE_TOOLS := "bats --version\nshellcheck --version\njq --vers
 
 # autodrive-handoff plugin — dev recipes
 #
-# `precommit` is the gate that runs before every commit: two cached gates, then
-# the uncached ones. The cached pair is split because the cheap plugin checks
+# `precommit` is the gate that runs before every commit: three cached gates, then
+# the uncached ones. The cached pair (code and plugin) is split because the cheap plugin checks
 # read `skills/` and `.claude-plugin/`,
 # which the slow code checks never do: a skill edit must not pay for the
 # bats and pytest runs. `check-plugin` lints the manifests + settings, validates
@@ -18,7 +18,9 @@ export PLUGIN_DEV_GATE_TOOLS := "bats --version\nshellcheck --version\njq --vers
 # through; its version is locked, so gating it can't break the build
 # spontaneously) and runs the hook + pytest suites. Each skips itself while the
 # files it reads are unchanged; `PLUGIN_DEV_GATE_FORCE=1 just precommit` runs
-# them regardless, as before a release. `check-refs` (Markdown links),
+# them regardless, as before a release. `check-frontmatter-port` is a third
+# cached gate: the same check over agent-plugin/skills/, which the root one
+# never sees. `check-refs` (Markdown links),
 # `check-size` (the byte caps, with `size.exempt`) and `check-frontmatter` (each
 # skill's frontmatter is YAML and obeys the field rules) come from the toolkit
 # and run on every call; `check-refs` and `check-size` because they read files
@@ -36,8 +38,8 @@ _default:
     @just --list
 
 # Run the commit gate: the plugin and code checks, the link, size, frontmatter, mode and manifest-version checks
-precommit: check-plugin check-code check-refs check-size check-frontmatter check-modes check-versions
-    @echo "precommit: check-plugin check-code check-refs check-size check-frontmatter check-modes check-versions passed"
+precommit: check-plugin check-code check-frontmatter-port check-refs check-size check-frontmatter check-modes check-versions
+    @echo "precommit: check-plugin check-code check-frontmatter-port check-refs check-size check-frontmatter check-modes check-versions passed"
 
 # The port manifest equals the Claude one; uncached, cheap
 check-versions:
@@ -61,7 +63,7 @@ python_files := "scripts/*.py tests/*.py agent-plugin/scripts/*.py"
 # Python lint + type checks and the bats + pytest suites; skipped while its inputs are unchanged
 check-code:
     #!{{ plugin_dev_gate_prolog }}
-    sentinel-guard check-code .gitignore bin hooks scripts tests pyproject.toml uv.lock agent-plugin/scripts agent-plugin/skills codex-plugin
+    sentinel-guard check-code .gitignore bin hooks scripts tests pyproject.toml uv.lock agent-plugin/scripts 'agent-plugin/skills/*/*.py' codex-plugin
     ruff check
     ruff format --check
     docformatter --check {{ python_files }}
@@ -69,6 +71,15 @@ check-code:
     ty check
     plugin-dev/run-bats.sh tests/*.bats
     pytest
+    record-sentinel
+
+# The port skills' frontmatter is YAML and obeys the toolkit's field rules: the
+# root check-frontmatter reads skills/ alone, and the port's prose edits must
+# not rerun check-code. Skipped while its inputs are unchanged.
+check-frontmatter-port:
+    #!{{ plugin_dev_gate_prolog }}
+    sentinel-guard check-frontmatter-port 'agent-plugin/skills/*/SKILL.md' plugin-dev/check-frontmatter.sh
+    bash plugin-dev/check-frontmatter.sh agent-plugin
     record-sentinel
 
 # Generate the Codex tree's skills and hook library into codex-plugin/; the
