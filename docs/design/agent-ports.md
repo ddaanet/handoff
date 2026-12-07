@@ -9,7 +9,7 @@ the agy platform findings, `plans/reports/2026-12-01-agy-platform-findings.md`):
 neither host has a SessionStart hook that runs at the moments the frame is needed. The mod cannot
 run in any form: Vibe's Claude-format adapter refuses executable scripts, and
 agy has no module surface. The tree is a separate one: four skills, one write
-path, and a frame carrier in the consumer's AGENTS.md that differs per host.
+path, and one frame carrier, a read line in the consumer's AGENTS.md, for both hosts.
 Neither host can execute a prompt or drive a transition: `/clear`, `/compact`
 and a continuation cannot be typed by the plugin, so the mechanics are the
 simple ones. Codex has a SessionStart hook and so loads the frame as Claude
@@ -39,13 +39,13 @@ The consequences, kept together so the shape reads in one place:
   session and a part printed above the `/clear` would be typed first.
 - **The frame reaches the fresh session through the project's AGENTS.md**,
   which replaces the SessionStart loaders; both hosts read it and neither
-  reads CLAUDE.md. How the files get in differs per host, below, with no
-  `persisted-output` wrapper on either. The lines ship in
+  reads CLAUDE.md. The carrier is the same on both, a read line (the Vibe
+  section), with no `persisted-output` wrapper. The line ships in
   `agent-plugin/README.md` for consumer projects; this repo's own `AGENTS.md`
-  is the ddaanet-flavoured instance of the Vibe one (the frame files plus the
-  memory entry-points, directed 2026-11-23). The `pending` skill always reads `TODO.md`
-  once, under either carrier: a copy in context can be cut or stale, and the
-  agent cannot tell it from a whole one. The file is the nearest `TODO.md` at or
+  is the ddaanet-flavoured instance (the frame files plus the memory
+  entry-points, directed 2026-11-23). The `pending` skill always reads
+  `TODO.md` once: a copy in context can be cut or stale, and the agent cannot
+  tell it from a whole one. The file is the nearest `TODO.md` at or
   above the cwd, not past the git toplevel (the cwd's only outside a
   repository); finding none, it names where the search stopped.
 - **No sentinel, no lock, no hold, no `handoff-approved`, no write guard.**
@@ -154,20 +154,21 @@ validation when its file was missing. A direction on the user's own
 
 ## agy
 
-- **Frame carrier: two includes.** `@[Task frame](TASK.md)` and `@[Todo
-  list](TODO.md)` in the project's `AGENTS.md`, each a paragraph of its own,
-  inline both files into the rules every turn. The agent has nothing to do, and
-  the content is current after `/clear` and `/compact`, and from the next turn
-  after an edit on disk. An include whose target is absent stays in the prompt
-  as the literal `@[...](...)` text, with no error. Vibe shows the same literal
-  even when the file exists, so the literal is never proof of an absent file. Two
-  documented limits can cut the frame: a rule file is truncated at 24,000
-  bytes after includes, and above a 20,000-token aggregate the largest are
-  demoted to pointers. `pending` reads `TODO.md` once whatever the rules
-  hold.
-- **Why includes and not a hook.** agy's SessionStart hook did not fire on
-  `/compact`, so a hook would drop the frame at every compaction. The
-  includes survive it, being system prompt rather than history.
+- **Frame carrier: the read line**, the Vibe one, in the project's
+  `AGENTS.md`: the agent reads both files at the session's first prompt. agy's
+  `@[Task frame](TASK.md)` and `@[Todo list](TODO.md)` includes are not used.
+  They expand into the system prompt and reflect an on-disk edit on the next
+  turn (live, 2026-12-02), and `TASK.md` and `TODO.md` are edited mid-session,
+  items appended or dropped; by prefix caching an edit to the system prompt
+  would void the prompt cache of the whole conversation on the next request.
+  That invalidation is inferred, not measured. A read is a tool result in
+  history, which a later edit does not touch. After `/clear` the line applies
+  again; after `/compact` the pasted direction already tells the next turn to
+  read both files.
+- **Why neither an include nor a hook.** An include costs the cache, above.
+  agy's SessionStart hook did not fire on `/compact`, and whether it fires on
+  `/clear` is unrecorded, so a hook would drop the frame at every compaction
+  and may at every clear.
 - **Why nothing drives a transition.** A `/compact` injected by a hook arrives
   as literal text, and no way to submit a prompt into the running TUI was
   found.
@@ -183,7 +184,7 @@ validation when its file was missing. A direction on the user's own
 - **Verification, live, 2026-12-02**, interactive agy 1.5.21 (Linux), a scratch
   repo with the tree copied to `.agents/plugins/autodrive-handoff/`: both
   includes in the rules at startup, current after an on-disk edit and after an
-  interactive `/clear`; `autodrive-handoff:handoff` read `SKILL.md` by absolute
+  interactive `/clear` (the includes are no longer used, above); `autodrive-handoff:handoff` read `SKILL.md` by absolute
   path, ran `checkpoint.py` from that directory and ended on the `/clear` then
   `/rename <title>` line, which titled the fresh conversation when typed;
   `autodrive-handoff:precompact`'s `/compact <direction>` line, pasted,
@@ -200,7 +201,7 @@ validation when its file was missing. A direction on the user's own
   directive, the agent loaded `gitlore:commit`, showed its summary and stopped
   for approval; once approved, the commit landed by the path form, outside the
   sandbox, and the gitlink was staged.
-- **Not tested:** `autoname` live under agy; the closing line after a memory
+- **Not tested:** the read line live under agy; `autoname` live under agy; the closing line after a memory
   commit, and with-commit, under agy; gitlore from an installed location; a live run from the installed location (the live run used the
   workspace copy). Detail: `plans/reports/2026-12-01-agy-platform-findings.md`.
 

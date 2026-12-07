@@ -19,7 +19,19 @@ session.
   (`clear`, `compact`, `continue`). The skills' closing lines name the command
   for the user instead.
 - **The frame comes through AGENTS.md.** Both hosts read it and neither reads
-  CLAUDE.md. The lines differ per host, below.
+  CLAUDE.md. One read line in the project's `AGENTS.md` tells the agent to
+  read the two files at the session's first prompt:
+
+  ```
+  Before answering the first prompt of a session, read TASK.md and TODO.md
+  in the project root; they are the current task frame and the only thing
+  that survives the /clear.
+  ```
+
+  The read is a tool result in the history, so an edit to either file during
+  the session does not change what precedes it. After a `/compact`, the
+  `/compact` line `precompact` prints already tells the next turn to read both
+  files.
 - **One manifest, one write path.** `checkpoint.py` and its three modules
   live in `scripts/` of the installed plugin and a copy ships inside each
   caller skill directory, invoked through the base directory: the directory
@@ -75,15 +87,9 @@ turned to `_`), agy as `/autodrive-handoff:<skill>`.
    user scope on name collisions.) Run `/reload-plugins` in a running
    session, or restart.
 
-2. **Add the loader line to the project's `AGENTS.md`.** Vibe splices
-   AGENTS.md verbatim and reads no CLAUDE.md, and the line is what
-   injects the frame into the fresh session:
-
-   ```
-   Before answering the first prompt of a session, read TASK.md and TODO.md
-   in the project root; they are the current task frame and the only thing
-   that survives the /clear.
-   ```
+2. **Add the read line to the project's `AGENTS.md`**, the one under "What
+   the hosts share". Vibe splices AGENTS.md verbatim and reads no CLAUDE.md,
+   and the line is what injects the frame into the fresh session.
 
    A headless run (`vibe -p`) in a folder Vibe does not trust ignores the
    project's AGENTS.md, so there the line, and with it the frame, is
@@ -115,24 +121,13 @@ they are.
 
 ### The frame
 
-Add the two include lines to the project's `AGENTS.md`, each a paragraph of
-its own:
-
-```
-@[Task frame](TASK.md)
-
-@[Todo list](TODO.md)
-```
-
-agy expands each include into the rules every turn, so the fresh session
-after a `/clear` has the frame with nothing for the agent to do, and an edit
-on disk shows in the next turn. Two documented limits can cut the frame: a
-rule file is truncated at 24,000 bytes after includes, and when all rules
-together pass 20,000 tokens the largest files are demoted to pointers.
-
-An include whose file is absent stays in the prompt as the literal
-`@[...](...)` text, with no error. After a handoff with nothing to carry,
-that line means no file exists, not a failed read.
+Add the same read line as under Vibe (see "What the hosts share") to the
+project's `AGENTS.md`. agy also expands `@[Task frame](TASK.md)` includes into
+the system prompt, but this plugin does not use them: an edit to `TASK.md` or
+`TODO.md` during a session then changes the system prompt, which by prefix
+caching probably voids the prompt cache for the rest of the conversation, and
+both files are edited mid-session. The read line keeps the frame in history,
+where an edit does not touch it.
 
 ### Memory
 
@@ -144,6 +139,4 @@ approved commit succeeded when the agent repeated it outside.
 
 ## One project, both hosts
 
-A project used with both hosts carries both: the Vibe read line and the agy
-include lines in the same `AGENTS.md`. Vibe does not expand the includes: it
-shows them as literal text and takes the frame from the read line.
+A project used with both hosts carries the one read line in its `AGENTS.md`.
