@@ -49,7 +49,7 @@ The four skills:
 | `handoff` | before a `/clear` |
 | `precompact` | before a `/compact` |
 | `autoname` | to decide a session title; the user runs `/rename` with it |
-| `pending` | to list the open decisions and remaining todos already loaded |
+| `pending` | to list the open decisions and remaining todos, read from `TODO.md` |
 
 Vibe types a skill as `/autodrive_handoff:<skill>` (the manifest name with `-`
 turned to `_`), agy as `/autodrive-handoff:<skill>`.

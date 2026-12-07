@@ -43,8 +43,9 @@ The consequences, kept together so the shape reads in one place:
   `persisted-output` wrapper on either. The lines ship in
   `agent-plugin/README.md` for consumer projects; this repo's own `AGENTS.md`
   is the ddaanet-flavoured instance of the Vibe one (the frame files plus the
-  memory entry-points, directed 2026-11-23). The `pending` skill reads the
-  frame from context under either carrier.
+  memory entry-points, directed 2026-11-23). The `pending` skill always reads `TODO.md`
+  once, under either carrier: a copy in context can be cut or stale, and the
+  agent cannot tell it from a whole one.
 - **No sentinel, no lock, no hold, no `handoff-approved`, no write guard.**
   Each dropped piece lacked its carrier for a structural reason, not because
   hooks are out of scope: Vibe's `pre_tool`/`post_tool` hooks, which run from
@@ -157,11 +158,11 @@ validation when its file was missing. A direction on the user's own
   the content is current after `/clear` and `/compact`, and from the next turn
   after an edit on disk. An include whose target is absent stays in the prompt
   as the literal `@[...](...)` text, with no error. Vibe shows the same literal
-  even when the file exists, so `pending` takes it as content missing from the
-  rules, never as an absent file. Two documented limits can cut the frame: a
-  rule file is truncated at 24,000 bytes after includes, and above a
-  20,000-token aggregate the largest are demoted to pointers. `pending` reads
-  `TODO.md` when the rules do not hold the whole list.
+  even when the file exists, so the literal is never proof of an absent file. Two
+  documented limits can cut the frame: a rule file is truncated at 24,000
+  bytes after includes, and above a 20,000-token aggregate the largest are
+  demoted to pointers. `pending` reads `TODO.md` once whatever the rules
+  hold.
 - **Why includes and not a hook.** agy's SessionStart hook did not fire on
   `/compact`, so a hook would drop the frame at every compaction. The
   includes survive it, being system prompt rather than history.
