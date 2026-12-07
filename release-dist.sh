@@ -22,12 +22,12 @@ dist_preflight() {
     dist_opted_in HEAD
     [ "$dist_on" = 1 ] || return 0
     command -v claude >/dev/null 2>&1 \
-        || die "dist.include is present but claude is not on PATH; validation runs claude plugin validate --strict — nothing was done"
+        || die "dist.include is present but claude is not on PATH; validation runs claude plugin validate --strict, accepting what dist.validate-allow lists — nothing was done"
     local tree
     tree=$(bash "$here/dist.sh" tree HEAD) \
         || die "the dist tree at HEAD was refused (see dist: lines above) — nothing was done"
-    bash "$here/dist.sh" validate "$tree" \
-        || die "the dist tree failed claude plugin validate --strict (see output above) — nothing was done"
+    bash "$here/dist.sh" validate "$tree" HEAD \
+        || die "the dist tree failed claude plugin validate --strict with what HEAD's dist.validate-allow lists accepted (see output above) — nothing was done"
 }
 
 dist_opted_in() {
@@ -82,8 +82,8 @@ prepare_dist() {
     fi
     dist_tree=$(bash "$here/dist.sh" tree "$release_commit") \
         || dist_refused "the dist tree for $tag was refused (see dist: lines above)"
-    bash "$here/dist.sh" validate "$dist_tree" \
-        || dist_refused "the dist tree for $tag failed claude plugin validate --strict (see output above)"
+    bash "$here/dist.sh" validate "$dist_tree" "$release_commit" \
+        || dist_refused "the dist tree for $tag failed claude plugin validate --strict with what the release commit's dist.validate-allow lists accepted (see output above)"
     # Dates come from $release_commit and the parent is the branch tip.
     dist_commit=$(bash "$here/dist.sh" commit "$release_commit" "$dist_tree" "$V" ${tip:+"$tip"}) \
         || dist_refused "dist.sh could not build the dist commit for $tag"

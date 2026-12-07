@@ -46,6 +46,31 @@ command runs again once the cause is fixed. `just dogfood` then copies only the
 listed paths into `dist/plugin/`, so the session loads what the branch will
 hold.
 
+A plugin can accept warnings that `--strict` would fail on, such as
+`claude.ai refuses a plugin with files in its bin/ folder`, which a plugin that
+ships `bin/` and is not published on claude.ai has no reason to fix. List each
+warning's path in a root file `dist.validate-allow`, one per line, beside
+`dist.include` and not listed in it, so it does not ship:
+
+```text
+# claude.ai refuses bin/; this plugin is not published there
+bin
+```
+
+Blank lines and lines starting with `#` are skipped, and a line with a blank at
+either end or a CRLF file is refused. The path is the one before the colon in
+the validator's warning line, matched exactly; the message is not read. Each
+validation reads the file from the commit it validates, `HEAD` and then the
+release commit, and needs `jq` on PATH. It runs
+`claude plugin validate --strict --json` and passes when the report holds no
+error and every warning's path is listed; each accepted warning is printed. On a
+failure it prints the validator's own report and names each warning not listed.
+An entry that matches no warning does not fail the release: it is printed as
+stale, to be removed. An entry accepts every warning whose path equals it, from
+whichever file the validator reports it in: a path names a field, such as
+`description` or `frontmatter`, so listing it for one file accepts that path's
+warnings from the manifest and every skill, agent, command and hook file too.
+
 To generate files the plugin ships instead of committing them, give the root
 `justfile` a recipe named `build`. A release then runs `just build`, with no
 arguments, in a copy of the release commit's files:

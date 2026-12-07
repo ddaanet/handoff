@@ -333,13 +333,19 @@ the launcher shipped takes the steps in `plugin-dev/migrations/v0.9.0.md`.
   to make, and the one the version-guard hook refuses from an agent. Passing a
   bump on a first release is refused. Afterwards the last-released rule above
   applies as normal.
-- An agent issues `just release` and `just resume-release` **bare**: alone in
-  the Bash call, with no `cd … &&` prefix and no trailing `; echo`. Both write
-  the marketplace checkout and push, which the command sandbox blocks, so list
+- An agent issues `cd <repository root> && just release …`, and
+  `just resume-release` the same way, with nothing else in the call and no
+  trailing `; echo`. A subagent has no working directory of its own, even in a
+  worktree of its own: without the `cd`, its call runs in whichever repository
+  the main session is in at that moment, and releases that one. Both recipes
+  write the marketplace checkout and push, so they run unsandboxed: list
   `"just release *"` and `"just resume-release *"` in
-  `sandbox.excludedCommands`. A compound call is not covered by the entry and
-  stays sandboxed, and under auto mode the `dangerouslyDisableSandbox` flag gets
-  the call denied.
+  `sandbox.excludedCommands`, which runs them so for an agent that does not ask
+  for it. The entry still applies to the prefixed call when the path is
+  absolute, unquoted and the current directory; any other compound call is not
+  covered and stays sandboxed, and under auto mode the
+  `dangerouslyDisableSandbox` flag gets the call denied. A repository root
+  containing a space cannot be written unquoted: release it from the `!` prompt.
 - Default branch is auto-detected from `origin/HEAD`; recipes don't hardcode
   `main`. A release runs from that branch or from `dev`, never changes branch,
   and publishes the release commit to the default branch, never the `dev`

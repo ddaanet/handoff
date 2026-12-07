@@ -22,7 +22,7 @@ check_marketplace_writable() {
     # for the common case, not a cause this probe established.
     local probe
     probe=$(mktemp "$marketplace_dir/.release-writability-check.XXXXXX" 2>&1) \
-        || die "$marketplace_dir is not writable: $probe — release needs to replace marketplace.json there. If this is a Claude Code sandbox restriction: add \"just release *\" and \"just resume-release *\" to sandbox.excludedCommands and issue the recipe bare, alone in the Bash call with no 'cd ... &&' prefix and no trailing '; echo' (a compound call stays sandboxed); or run '/add-dir $MARKETPLACE_DIR' first."
+        || die "$marketplace_dir is not writable: $probe — release needs to replace marketplace.json there. If this is a Claude Code sandbox restriction: add \"just release *\" and \"just resume-release *\" to sandbox.excludedCommands and issue the recipe as 'cd <repository root> && just release ...' (or 'just resume-release ...'), the path absolute, unquoted and the session's current directory, nothing else in the call and no trailing '; echo' (any other compound call stays sandboxed); or run '/add-dir $MARKETPLACE_DIR' first."
     rm -f "$probe"
 }
 
