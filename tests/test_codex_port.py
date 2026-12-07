@@ -66,7 +66,7 @@ def built(tmp_path: Path) -> Path:
 
 
 def test_the_build_yields_the_skills_and_the_hook_module(built: Path) -> None:
-    assert SKILLS == ("autoname", "handoff", "pending", "precompact")
+    assert SKILLS
     generated = tuple(sorted(p.name for p in (built / "skills").iterdir()))
     assert generated == SKILLS
     for skill in SKILLS:

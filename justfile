@@ -9,18 +9,18 @@ export PLUGIN_DEV_GATE_TOOLS := "bats --version\nshellcheck --version\njq --vers
 # autodrive-handoff plugin — dev recipes
 #
 # `precommit` is the gate that runs before every commit: three cached gates, then
-# the uncached ones. The cached pair (code and plugin) is split because the cheap plugin checks
-# read `skills/` and `.claude-plugin/`,
-# which the slow code checks never do: a skill edit must not pay for the
-# bats and pytest runs. `check-plugin` lints the manifests + settings, validates
-# the plugin, runs the mod tests and shellchecks; `check-code` lints/type-checks
-# the Python (mypy AND ty — ty catches Any-narrowing holes mypy launders
-# through; its version is locked, so gating it can't break the build
-# spontaneously) and runs the hook + pytest suites. Each skips itself while the
-# files it reads are unchanged; `PLUGIN_DEV_GATE_FORCE=1 just precommit` runs
-# them regardless, as before a release. `check-frontmatter-port` is a third
-# cached gate: the same check over agent-plugin/skills/, which the root one
-# never sees. `check-refs` (Markdown links),
+# the uncached ones. `check-code` and `check-plugin` are split because the cheap
+# plugin checks read `skills/` and `.claude-plugin/`, which the slow code checks
+# never do: a skill edit must not pay for the bats and pytest runs.
+# `check-plugin` lints the manifests + settings, validates the plugin, runs the
+# mod tests and shellchecks; `check-code` lints/type-checks the Python (mypy AND
+# ty — ty catches Any-narrowing holes mypy launders through; its version is
+# locked, so gating it can't break the build spontaneously) and runs the hook +
+# pytest suites. `check-frontmatter-port` runs the toolkit's frontmatter check
+# on `agent-plugin`, which the root one never reads; its input is the port
+# skills' SKILL.md files and the script. Each skips itself while the files it
+# reads are unchanged; `PLUGIN_DEV_GATE_FORCE=1 just precommit` runs them
+# regardless, as before a release. `check-refs` (Markdown links),
 # `check-size` (the byte caps, with `size.exempt`) and `check-frontmatter` (each
 # skill's frontmatter is YAML and obeys the field rules) come from the toolkit
 # and run on every call; `check-refs` and `check-size` because they read files
