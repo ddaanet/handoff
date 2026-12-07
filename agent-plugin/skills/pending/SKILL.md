@@ -10,15 +10,15 @@ Report the pending work in `TODO.md` at the project root: its
 
 ## Protocol
 
-1. Read `TODO.md` at the project root once. A copy in context is not a
-   substitute: a cut or stale copy looks the same as a whole one. From a
-   subdirectory cwd the root is the nearest ancestor holding `TASK.md` or
-   `TODO.md`, not past the git toplevel.
+1. Read the nearest `TODO.md` at or above the cwd, never past the git
+   toplevel; outside a git repository, read only the cwd's. Read it once:
+   a copy in context is not a substitute, as a cut or stale copy looks the
+   same as a whole one.
 2. List the open decisions and remaining items, grouped as they appear
    ("Open decisions" / "Remaining"). Trim for brevity; do not re-derive
    or editorialize beyond that.
-3. An empty file, or no `TODO.md` found there, lists nothing: say so
-   plainly.
+3. An empty file lists nothing: say so plainly. When no `TODO.md` is
+   found, say so and name the directory the search stopped at.
 
 ## Anti-patterns
 

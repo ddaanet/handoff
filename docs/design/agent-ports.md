@@ -45,7 +45,9 @@ The consequences, kept together so the shape reads in one place:
   is the ddaanet-flavoured instance of the Vibe one (the frame files plus the
   memory entry-points, directed 2026-11-23). The `pending` skill always reads `TODO.md`
   once, under either carrier: a copy in context can be cut or stale, and the
-  agent cannot tell it from a whole one.
+  agent cannot tell it from a whole one. The file is the nearest `TODO.md` at or
+  above the cwd, not past the git toplevel (the cwd's only outside a
+  repository); finding none, it names where the search stopped.
 - **No sentinel, no lock, no hold, no `handoff-approved`, no write guard.**
   Each dropped piece lacked its carrier for a structural reason, not because
   hooks are out of scope: Vibe's `pre_tool`/`post_tool` hooks, which run from
