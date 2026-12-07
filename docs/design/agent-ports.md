@@ -53,7 +53,10 @@ The consequences, kept together so the shape reads in one place:
   ledger](decisions.md) documents why a version guard is not one.
   There is no competing take to lock against and nothing to arm; a call's
   root is the cwd, guarded by a run-from-the-project-root check inside the
-  checkpoint. A direct edit to `TASK.md`/`TODO.md` is a plain file write, as
+  checkpoint. The check also refuses a cwd inside a git submodule, found by
+  `git rev-parse --show-superproject-working-tree`, so the files never land in
+  the memory store, at the cost of refusing a submodule opened as its own
+  project. A direct edit to `TASK.md`/`TODO.md` is a plain file write, as
   under Claude those files always were (NFR1). The hold has nothing to guard:
   under Claude it keeps commands that fire at the turn's end from running over
   a pending memory approval, and here the port runs nothing at the turn's end.

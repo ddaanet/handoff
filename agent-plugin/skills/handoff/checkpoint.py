@@ -28,6 +28,7 @@ identical, so this directory is the one that gets edited.
 
 from __future__ import annotations
 
+import subprocess
 import sys
 from pathlib import Path
 
@@ -85,7 +86,9 @@ def validate_root() -> Path:
     project root in context, so the cwd is the root by construction when the
     skill protocol is followed. The check keeps a call that strays — a `cd` the
     turn made, a subagent's narrower cwd — from writing frame files somewhere
-    that is not a project.
+    that is not a project. A cwd inside a git submodule, such as the memory
+    store, is refused too, so the files never land there; a submodule opened as
+    its own project is refused with it.
     """
     root = Path.cwd()
     if not (
@@ -97,6 +100,18 @@ def validate_root() -> Path:
             "root",
             "the cwd is not a project root (no .git, TASK.md or TODO.md) —"
             " run the checkpoint with the project root current",
+        )
+    superproject = subprocess.run(
+        ["git", "rev-parse", "--show-superproject-working-tree"],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
+    if superproject:
+        lib.err(
+            "root",
+            f"the cwd is inside a submodule of {superproject} —"
+            f" run the checkpoint from {superproject}",
         )
     return root
 

@@ -109,9 +109,7 @@ field at this boundary.
 Then run `<base directory>/checkpoint.py` (Bash) — the base directory is the
 directory holding the SKILL.md just loaded; some hosts print it as
 `Base directory for this skill: <path>` — piping the whole call as JSON on
-stdin via a heredoc, with the project root as the working directory (a cwd
-inside a submodule such as the memory store would pass the root check and
-write the files there):
+stdin via a heredoc, with the project root as the working directory:
 
 ````
 cd "<project root>" && python3 "<base directory>/checkpoint.py" <<'JSON'
@@ -144,7 +142,7 @@ part in the order printed; each one waits for everything above it. The
 checkpoint owns the decision — do not re-derive or verify it. A non-zero
 exit names the offending field on stderr: fix the payload and retry.
 
-A `root` error means nothing was written: the cwd was not a project root —
+A `root` error means nothing was written: the cwd was not the project root —
 run the call again from the project root.
 
 The last part is always the closing line. No transition runs for you:

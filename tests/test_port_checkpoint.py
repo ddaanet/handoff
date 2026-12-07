@@ -19,7 +19,7 @@ from typing import Any
 import conftest
 import pytest
 import yaml
-from conftest import dirty_memory, make_gitlore_repo, make_repo
+from conftest import dirty_memory, make_gitlore_repo, make_repo, run_git
 
 # The repo top level, as check-size reserves for the toolkit: the tests run
 # from anywhere pytest plants them, so resolve against this file's location.
@@ -382,6 +382,49 @@ def test_root_check_refuses_a_non_project_cwd(tmp_path: Path) -> None:
     assert result.returncode == 2
     assert "root: the cwd is not a project root" in result.stderr
     assert not (tmp_path / "TASK.md").exists()
+
+
+def registered_submodule_project(tmp_path: Path) -> tuple[Path, Path]:
+    """A superproject with a real submodule: a gitlink plus `.gitmodules`."""
+    sub = make_repo(tmp_path, "sub")
+    (sub / "seed.md").write_text("seed\n")
+    run_git(sub, "add", "-A")
+    run_git(sub, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "seed")
+    superproject = make_repo(tmp_path, "super")
+    run_git(
+        superproject,
+        "-c",
+        "protocol.file.allow=always",
+        "submodule",
+        "add",
+        "-q",
+        str(sub),
+        "memory",
+    )
+    return superproject, superproject / "memory"
+
+
+def test_root_check_refuses_a_cwd_inside_a_submodule(tmp_path: Path) -> None:
+    """A registered submodule's cwd errors naming root and the superproject."""
+    superproject, submodule = registered_submodule_project(tmp_path)
+    result = run_checkpoint(submodule, handoff_payload())
+    assert result.returncode == 2
+    assert "root: the cwd is inside a submodule of" in result.stderr
+    assert str(superproject.resolve()) in result.stderr
+    assert not (submodule / "TASK.md").exists()
+    assert not (submodule / "TODO.md").exists()
+    assert not (superproject / "TASK.md").exists()
+    assert not (superproject / "TODO.md").exists()
+
+
+def test_root_check_accepts_the_superproject_of_a_submodule(tmp_path: Path) -> None:
+    """The paired positive: the same fixture from its root writes there."""
+    superproject, submodule = registered_submodule_project(tmp_path)
+    result = run_checkpoint(superproject, handoff_payload())
+    assert result.returncode == 0, result.stderr
+    assert (superproject / "TASK.md").is_file()
+    assert (superproject / "TODO.md").is_file()
+    assert not (submodule / "TASK.md").exists()
 
 
 @pytest.mark.parametrize(
