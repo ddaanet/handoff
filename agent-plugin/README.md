@@ -132,8 +132,8 @@ caching probably voids the prompt cache for the rest of the conversation, and
 both files are edited mid-session. The read line keeps the frame in history,
 where an edit does not touch it. If you set up the earlier
 `@[Task frame](TASK.md)` and `@[Todo list](TODO.md)` lines, delete them from
-`AGENTS.md`: they keep a system-prompt copy that voids the prompt cache on
-every edit. The read line is not yet run live under agy; Vibe uses the same
+`AGENTS.md`: they keep a system-prompt copy that probably voids the prompt
+cache on every edit. The read line is not yet run live under agy; Vibe uses the same
 line.
 
 ### Memory
