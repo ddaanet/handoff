@@ -101,12 +101,13 @@ def validate_root() -> Path:
             "the cwd is not a project root (no .git, TASK.md or TODO.md) —"
             " run the checkpoint with the project root current",
         )
-    superproject = subprocess.run(
+    found = subprocess.run(
         ["git", "rev-parse", "--show-superproject-working-tree"],
         capture_output=True,
         text=True,
-        check=True,
-    ).stdout.strip()
+        check=False,
+    )
+    superproject = found.stdout.strip() if found.returncode == 0 else ""
     if superproject:
         lib.err(
             "root",

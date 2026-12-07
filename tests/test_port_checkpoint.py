@@ -417,6 +417,21 @@ def test_root_check_refuses_a_cwd_inside_a_submodule(tmp_path: Path) -> None:
     assert not (superproject / "TODO.md").exists()
 
 
+def test_root_check_accepts_a_non_git_cwd_holding_task_md(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Outside any repo, a TASK.md makes the cwd a root and the files are
+    written."""
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path))
+    plain = tmp_path / "plain"
+    plain.mkdir()
+    (plain / "TASK.md").write_text("old\n")
+    result = run_checkpoint(plain, handoff_payload(commit="without-commit"))
+    assert result.returncode == 0, result.stderr
+    assert (plain / "TASK.md").read_text() == TASK
+    assert (plain / "TODO.md").is_file()
+
+
 def test_root_check_accepts_the_superproject_of_a_submodule(tmp_path: Path) -> None:
     """The paired positive: the same fixture from its root writes there."""
     superproject, submodule = registered_submodule_project(tmp_path)
