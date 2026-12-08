@@ -24,7 +24,7 @@ you type nothing.
 ## Install
 
 ```
-/plugin marketplace add ddaanet/claude-plugins
+/plugin marketplace add ddaanet/plugins
 /plugin install autodrive-handoff@ddaanet
 ```
 

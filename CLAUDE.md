@@ -171,7 +171,7 @@ What you are touching → what to read first, under `docs/design/`:
 - `plugin-dev/` is vendored and read-only.
 - When acknowledging a release request — an `X.Y.Z` version or a tier; the
   release itself always runs as `just release <tier>` — name both push targets up
-  front — "bumps `handoff` (tag + GH release) and `claude-plugins`
+  front — "bumps `handoff` (tag + GH release) and `plugins`
   (marketplace entry)" — since auto-mode's permission harness reads only the
   current message.
 - `version-guard.sh` (wired in `.claude/settings.json`) refuses agent edits
