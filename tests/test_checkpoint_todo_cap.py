@@ -132,7 +132,7 @@ def test_clear_over_an_oversized_file_passes(tmp_path: Path) -> None:
     (repo / "TODO.md").write_text(f"## Remaining\n\n{item(TODO_ENTRY_LIMIT + 1)}\n")
     result = call(repo, todo_clear())
     assert result.returncode == 0, result.stderr
-    assert not (repo / "TODO.md").exists()
+    assert (repo / "TODO.md").read_text() == "# Empty todo list\n"
 
 
 def test_opening_words_are_cut_at_a_word_boundary(tmp_path: Path) -> None:

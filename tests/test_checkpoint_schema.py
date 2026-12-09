@@ -261,11 +261,11 @@ def test_precompact_task_over_the_cap_errors_and_writes_nothing(
 @pytest.mark.parametrize(
     "existed", [True, False], ids=["pre_existing", "never_existed"]
 )
-def test_precompact_task_clear_leaves_no_task_file(
+def test_precompact_task_clear_leaves_the_placeholder(
     tmp_path: Path, *, existed: bool
 ) -> None:
-    """`{"action": "clear"}` removes the file whether or not there is one, and
-    is no error without one.
+    """`{"action": "clear"}` leaves the placeholder whether or not there is a
+    file.
 
     The todo half writes in the same call, so a pass is not a run that stopped
     before the task half.
@@ -279,7 +279,7 @@ def test_precompact_task_clear_leaves_no_task_file(
     )
     assert result.returncode == 0
     assert result.stderr == ""
-    assert not (repo / "TASK.md").exists()
+    assert (repo / "TASK.md").read_text() == "# No current task\n"
     assert (repo / "TODO.md").read_text() == todo
 
 
@@ -310,7 +310,7 @@ def test_precompact_task_write_leaves_kept_todo_byte_identical(
     tmp_path: Path, task: object
 ) -> None:
     """`todo: keep` leaves an existing TODO.md byte-identical while the task
-    half of the same call writes or removes TASK.md."""
+    half of the same call writes or clears TASK.md."""
     repo = make_repo(tmp_path)
     todo = "## Remaining\n\n- keep me\n\n  trailing  \n"
     (repo / "TASK.md").write_text("## Current task\n\nstale\n")
@@ -320,10 +320,8 @@ def test_precompact_task_write_leaves_kept_todo_byte_identical(
     )
     assert result.returncode == 0, result.stderr
     assert (repo / "TODO.md").read_bytes() == todo.encode()
-    if isinstance(task, str):
-        assert (repo / "TASK.md").read_text() == task
-    else:
-        assert not (repo / "TASK.md").exists()
+    expected = task if isinstance(task, str) else "# No current task\n"
+    assert (repo / "TASK.md").read_text() == expected
 
 
 def test_precompact_task_and_todo_content_both_written(tmp_path: Path) -> None:

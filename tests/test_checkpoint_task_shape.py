@@ -223,4 +223,4 @@ def test_task_clear_is_not_subject_to_the_shape_rules(tmp_path: Path) -> None:
     result = run_checkpoint(repo, frame_payload(task_clear()))
     assert result.returncode == 0
     assert result.stderr == ""
-    assert not (repo / "TASK.md").exists()
+    assert (repo / "TASK.md").read_text() == "# No current task\n"

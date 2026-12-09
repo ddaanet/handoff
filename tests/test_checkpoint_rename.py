@@ -45,7 +45,8 @@ def test_rename_only_sentinel_written_neither_file_created(tmp_path: Path) -> No
         repo / ".claude" / "autodrive"
     ).read_text() == "armed sess-checkpoint\nrename\nTwo Words Title\n"
     assert read_back_drive(repo / ".claude" / "autodrive")
-    assert not (repo / "TASK.md").exists()
+    # task_clear() writes the placeholder; todo_keep() creates nothing.
+    assert (repo / "TASK.md").read_text() == "# No current task\n"
     assert not (repo / "TODO.md").exists()
 
 

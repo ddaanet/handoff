@@ -166,7 +166,7 @@ def test_a_todo_that_cannot_be_read_is_refused_on_edit_naming_the_field(
 
 @NOT_ROOT
 def test_root_files_that_cannot_be_read_stay_unread_by_clear(tmp_path: Path) -> None:
-    """`clear` only unlinks, so a mode 000 file is no reason to fail (FR4)."""
+    """`clear` only replaces, so a mode 000 file is no reason to fail (FR4)."""
     repo = make_repo(tmp_path)
     (repo / "TASK.md").write_text(TASK_WRITTEN)
     (repo / "TODO.md").write_text(TODO_WRITTEN)
@@ -174,8 +174,11 @@ def test_root_files_that_cannot_be_read_stay_unread_by_clear(tmp_path: Path) -> 
     (repo / "TODO.md").chmod(0o000)
     result = run_checkpoint(repo, frame_payload(task_clear(), todo_clear()))
     assert result.returncode == 0, result.stderr
-    assert not (repo / "TASK.md").exists()
-    assert not (repo / "TODO.md").exists()
+    # The write keeps the replaced file's mode, so read it back after a chmod.
+    for name in ("TASK.md", "TODO.md"):
+        (repo / name).chmod(0o644)
+    assert (repo / "TASK.md").read_text() == "# No current task\n"
+    assert (repo / "TODO.md").read_text() == "# Empty todo list\n"
 
 
 @NOT_ROOT

@@ -55,8 +55,8 @@ def test_task_write_replaces_a_pre_existing_file_whole(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     "existed", [True, False], ids=["pre_existing", "never_existed"]
 )
-def test_task_clear_leaves_no_file(tmp_path: Path, *, existed: bool) -> None:
-    """`clear` removes the file, and is no error when there is none.
+def test_task_clear_leaves_the_placeholder(tmp_path: Path, *, existed: bool) -> None:
+    """`clear` leaves the placeholder, over a file or none.
 
     The todo half writes in the same call, so a pass is not a run that stopped
     before the task half.
@@ -68,15 +68,15 @@ def test_task_clear_leaves_no_file(tmp_path: Path, *, existed: bool) -> None:
     result = run_checkpoint(repo, frame_payload(task_clear(), todo))
     assert result.returncode == 0
     assert result.stderr == ""
-    assert not (repo / "TASK.md").exists()
+    assert (repo / "TASK.md").read_text() == "# No current task\n"
     assert (repo / "TODO.md").read_text() == todo
 
 
 @pytest.mark.parametrize(
     "existed", [True, False], ids=["pre_existing", "never_existed"]
 )
-def test_todo_clear_leaves_no_file(tmp_path: Path, *, existed: bool) -> None:
-    """Mirror of the task row, and the only cover of `todo`'s destructive arm.
+def test_todo_clear_leaves_the_placeholder(tmp_path: Path, *, existed: bool) -> None:
+    """Mirror of the task row, and the only cover of `todo`'s clear arm.
 
     The task half writes in the same call, so a pass is not a run that stopped
     before the todo half.
@@ -88,7 +88,7 @@ def test_todo_clear_leaves_no_file(tmp_path: Path, *, existed: bool) -> None:
     result = run_checkpoint(repo, frame_payload(task, todo_clear()))
     assert result.returncode == 0
     assert result.stderr == ""
-    assert not (repo / "TODO.md").exists()
+    assert (repo / "TODO.md").read_text() == "# Empty todo list\n"
     assert (repo / "TASK.md").read_text() == task
 
 
@@ -160,7 +160,7 @@ def test_todo_edit_and_task_clear_both_apply(tmp_path: Path) -> None:
         repo, frame_payload(task_clear(), todo_edit("- finish A\n", ""))
     )
     assert result.returncode == 0
-    assert not task_path.exists()
+    assert task_path.read_text() == "# No current task\n"
     assert (repo / "TODO.md").read_text() == "## Remaining\n\n- finish B\n"
 
 

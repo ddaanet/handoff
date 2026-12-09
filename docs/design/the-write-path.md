@@ -17,8 +17,8 @@ through `_lib.sh`) and shared by the two loaders so the two transitions cannot
 drift.
 
 - **`TASK.md`** — `## Current task` alone: the task in hand and where it
-  stands, as prose. Authored whole, or removed, by the checkpoint at either
-  boundary. A snapshot of a moment.
+  stands, as prose. Authored whole, or cleared to its placeholder, by the checkpoint at
+  either boundary. A snapshot of a moment.
 - **`TODO.md`** — `## Open decisions` when any remain, plus `## Remaining`,
   open items only. A scratch list the agent edits directly all session; the
   wrap-up only folds in the final remainder. A ledger, not a snapshot — open
@@ -166,20 +166,25 @@ rather than written through, and the temporary file's `autodrive.` prefix keeps
 an orphan under the `.claude/autodrive*` ignore — and prints on stdout what
 the agent does next (see [What the checkpoint
 prints](the-checkpoint-directive.md#what-the-checkpoint-prints)). A content
-string is written as given, whatever is in it; a root file is removed by
-`{"action": "clear"}` and by nothing else. An empty `TODO.md` somebody keeps for another purpose is not the
-checkpoint's to delete.
+string is written as given, whatever is in it; `{"action": "clear"}` writes the
+placeholder, a lone ATX heading (`# No current task` in `TASK.md`, `# Empty
+todo list` in `TODO.md`), and the checkpoint removes no root file. The loader
+skips the placeholder as it does an absent file, since `is_empty_body` finds no
+body in a heading, and a file that stays keeps the next entry an ordinary edit:
+a tracked file deleted in the worktree reads to a later agent as someone else's
+pending change. An `edit` applies to the placeholder like any content, its
+`old_string` the heading line, so the first entry replaces it. `clear` writes
+the placeholder when the file is absent too.
 
 What sits at a root name is checked during resolution, under every action,
 `keep` included: a symbolic link there is refused, since a write would follow
 it to a file the checkpoint does not own, and so is a directory, which no write
-or removal can land on. A root file
+can land on. A root file
 the call has to read and cannot, unreadable or, for an `edit`, not valid UTF-8,
 is refused the same way. Each refusal names the field and exits 2 with nothing
 written. A write then lands through a sibling temporary file renamed onto the
 root name, which replaces whatever is there, a link included, rather than
-writing through it, and keeps the mode of the regular file it replaces; a
-removal unlinks the name itself. So a link put at the name between resolution
+writing through it, and keeps the mode of the regular file it replaces. So a link put at the name between resolution
 and the write is replaced, not followed. The bound is the last component: a
 root reached through a symlinked directory is written where that directory
 lies.
@@ -230,7 +235,7 @@ drop more than it measured. The measure collapses every whitespace run to one
 space and strips the ends. The check runs on the body
 the todo half has after the call, beside `plan_todo`: `write` its content,
 `edit` the edited body, `keep` the file on disk (nothing when absent), `clear`
-nothing. It is strict: an oversized item a `keep` or an
+nothing (its placeholder has no item). It is strict: an oversized item a `keep` or an
 `edit` leaves standing blocks the call, which also catches a direct edit of the
 file at the next checkpoint, since no hook watches it.
 

@@ -144,9 +144,8 @@ would have collided as numbers. `FR6`, `FR7` and `FR-H` are retired.
   written whole. The task file is authored whole, so it has no edit action
   and the schema refuses one. An `edit` applies to the file's current content.
 - **FR6** — *Retired.* It had the checkpoint remove a file whose body was
-  empty. A content string is written as given and only `clear` removes the
-  root file; the emptiness rule is the loader's, which
-  does not inject a file with no body.
+  empty. `clear` writes a placeholder heading and no action removes a root
+  file; the emptiness rule is the loader's, which injects no file without a body.
 - **FR7** — *Retired.* It staged everything the checkpoint wrote, through a
   manifest and a `PostToolUse(Bash)` hook. Neither file is gitignored, so
   nothing needs a hook to stage it.

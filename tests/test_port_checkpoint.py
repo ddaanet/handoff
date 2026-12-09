@@ -458,7 +458,7 @@ def test_todo_keep_over_an_oversized_file_rejected(project: Path) -> None:
     assert (project / "TODO.md").read_text() == existing
     result = run_checkpoint(project, handoff_payload(todo={"action": "clear"}))
     assert result.returncode == 0, result.stderr
-    assert not (project / "TODO.md").exists()
+    assert (project / "TODO.md").read_text() == "# Empty todo list\n"
 
 
 def test_todo_keep_reads_a_stray_byte_leniently(project: Path) -> None:

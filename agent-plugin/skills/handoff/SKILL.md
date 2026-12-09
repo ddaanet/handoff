@@ -139,7 +139,7 @@ JSON
 
 `task` and `todo` are both required, each carrying content as a string or an
 object naming an action. A content string replaces the whole file, so a `todo`
-string carries every open item still listed. `{"action": "clear"}` removes
+string carries every open item still listed. `{"action": "clear"}` empties
 that file — for `task`, this is how a boundary with nothing to carry says so;
 for `todo`, it says every item landed. When the call has nothing to say about
 the list, send `{"action": "keep"}`, which leaves it untouched: `keep` is the
