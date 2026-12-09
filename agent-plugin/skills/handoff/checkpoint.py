@@ -107,7 +107,7 @@ def validate_root() -> Path:
         text=True,
         check=False,
     )
-    superproject = found.stdout.strip() if found.returncode == 0 else ""
+    superproject = found.stdout.strip()
     if superproject:
         lib.err(
             "root",
