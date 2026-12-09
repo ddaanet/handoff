@@ -44,7 +44,7 @@ sweep then discards it and offers its owner the lines to type. Left `pending`,
 
 `/restart` is not a kind: it is a Claude Code built-in, and a relaunch with
 `--resume` carries the conversation over whole, so nothing here has a frame or
-a continuation to add to it. `/autodrive-handoff:autoname` stays a skill; its
+a continuation to add to it. `/handoff:autoname` stays a skill; its
 checkpoint call composes a `rename` sentinel and rides the same drive.
 
 ## What holding the file can reach

@@ -1,4 +1,4 @@
-# Agent Instructions — autodrive-handoff plugin
+# Agent Instructions — handoff plugin
 
 ## The plugin and its flow
 

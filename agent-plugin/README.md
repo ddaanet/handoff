@@ -1,6 +1,6 @@
-# autodrive-handoff, for Mistral Vibe and agy
+# handoff, for Mistral Vibe and agy
 
-The native port of the autodrive-handoff plugin for Mistral Vibe and agy
+The native port of the handoff plugin for Mistral Vibe and agy
 (Google Antigravity CLI). Same boundaries, same frame files, one narrower
 mechanism: nothing a plugin ships can run a transition on either host, so it
 is prepared on disk and the user types the `/clear` or pastes the `/compact`
@@ -66,8 +66,8 @@ The four skills:
 | `autoname` | to decide a session title; the user runs `/rename` with it |
 | `pending` | to list the open decisions and remaining todos, read from `TODO.md` |
 
-Vibe types a skill as `/autodrive_handoff:<skill>` (the manifest name with `-`
-turned to `_`), agy as `/autodrive-handoff:<skill>`.
+Both hosts type a skill as `/handoff:<skill>`. (Vibe turns a `-` in the
+manifest name to `_`; this name has none.)
 
 ## Mistral Vibe
 
@@ -77,9 +77,9 @@ turned to `_`), agy as `/autodrive-handoff:<skill>`.
    this repository.
 
    ```
-   rm -rf ~/.vibe/plugins/autodrive-handoff
+   rm -rf ~/.vibe/plugins/handoff
    mkdir -p ~/.vibe/plugins
-   cp -R agent-plugin ~/.vibe/plugins/autodrive-handoff
+   cp -R agent-plugin ~/.vibe/plugins/handoff
    ```
 
    The `rm -rf` makes the same three lines the update: without it, a
@@ -117,7 +117,7 @@ From the root of this repository:
 agy plugin install ./agent-plugin
 ```
 
-It installs the four skills to `~/.gemini/config/plugins/autodrive-handoff`.
+It installs the four skills to `~/.gemini/config/plugins/handoff`.
 Running the same command again replaces the installation and drops stale
 files, so it is also the update. The frame files in your project are kept as
 they are.

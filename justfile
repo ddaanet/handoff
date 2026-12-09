@@ -6,7 +6,7 @@ import 'plugin-dev/gates.just'
 # out to, and the claude binary that validates the plugin and runs the mod tests.
 export PLUGIN_DEV_GATE_TOOLS := "bats --version\nshellcheck --version\njq --version\ngit --version\npython3 --version\nclaude --version"
 
-# autodrive-handoff plugin — dev recipes
+# handoff plugin — dev recipes
 #
 # `precommit` is the gate that runs before every commit: three cached gates, then
 # the uncached ones. `check-code` and `check-plugin` are split because the cheap

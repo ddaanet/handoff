@@ -47,7 +47,7 @@ wheels = [
 ]
 
 [[package]]
-name = "autodrive-handoff"
+name = "handoff"
 version = "0"
 source = { virtual = "." }
 

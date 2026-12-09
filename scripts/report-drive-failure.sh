@@ -28,7 +28,7 @@ if [[ "$HANDOFF_ROOT_BRANCH" == "unresolved" ]]; then
         systemMessage: ($lead + "handoff: " + $m + "; drift, failure and sweep checks skipped."),
         hookSpecificOutput: {
             hookEventName: "UserPromptSubmit",
-            additionalContext: ("The autodrive-handoff plugin could not resolve this session'"'"'s root: " + $m + ". It skipped its drift, drive-failure and stale-transition checks for this turn.")
+            additionalContext: ("The handoff plugin could not resolve this session'"'"'s root: " + $m + ". It skipped its drift, drive-failure and stale-transition checks for this turn.")
         }
     }'
     exit 0
@@ -218,11 +218,11 @@ fi
 armed_lines=""   # the armed lines, for the user to type in order
 if [[ "$drive_state" == "locked" ]]; then
     msgs+=("autodrive not judged — $drive_err; left in place")
-    notes+=("The autodrive-handoff plugin could not take the lock on .claude/autodrive ($drive_err), so it was left in place and not judged: a transition it holds may still run, and the next prompt judges what is there.")
+    notes+=("The handoff plugin could not take the lock on .claude/autodrive ($drive_err), so it was left in place and not judged: a transition it holds may still run, and the next prompt judges what is there.")
 fi
 if [[ "$drive_state" == "unread" ]]; then
     msgs+=("autodrive not read — $drive_err; left in place")
-    notes+=("The autodrive-handoff plugin could not read .claude/autodrive ($drive_err). The file was left in place and not judged; a transition it holds may still run or be swept on a later turn.")
+    notes+=("The handoff plugin could not read .claude/autodrive ($drive_err). The file was left in place and not judged; a transition it holds may still run or be swept on a later turn.")
 fi
 if [[ "$queued" == 1 && "$drive_kind" == "rename" ]]; then
     : # left in place: the drive takes it at the end of the turn the prompt is in

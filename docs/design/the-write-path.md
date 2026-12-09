@@ -85,7 +85,7 @@ minimal form is emitted anyway. The cut is the smallest run of items, in that
 order, that fits; it is found with a binary search and a few renders rather
 than one render per dropped item, which is quadratic and took a `TODO.md` of
 10000 items past the loaders' 10-second hook timeout.
-`/autodrive-handoff:pending` reads `TODO.md` when it sees that line, and when
+`/handoff:pending` reads `TODO.md` when it sees that line, and when
 the host cut the frame regardless.
 
 ## One channel, one writer

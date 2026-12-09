@@ -167,7 +167,7 @@ call, and its output is one part, naming the line to end on.
 - `"continue": true` for a prepared compaction. Nothing submits it, and the
   checkpoint rejects it.
 - A `rename` field in the checkpoint payload. A rename is
-  `/autodrive-handoff:autoname`'s job when wanted, and the checkpoint rejects it here.
+  `/handoff:autoname`'s job when wanted, and the checkpoint rejects it here.
 - Reading `TASK.md`, `TODO.md`, or any other project file "to check"
   before deciding what to write in Step 2. The decision comes from the
   conversation already in context.

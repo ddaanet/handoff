@@ -1,4 +1,4 @@
-# autodrive-handoff
+# handoff
 
 Clear or compact a long Claude Code session without losing the thread.
 
@@ -25,12 +25,14 @@ you type nothing.
 
 ```
 /plugin marketplace add ddaanet/plugins
-/plugin install autodrive-handoff@ddaanet
+/plugin install handoff@ddaanet
 ```
+
+This plugin was named `autodrive-handoff` in 0.25.0 and earlier. If you installed it as `autodrive-handoff@ddaanet`, run `/plugin uninstall autodrive-handoff@ddaanet`, then `/plugin install handoff@ddaanet`.
 
 **Mistral Vibe and agy:** the same boundaries ship as a native plugin for
 both, under `agent-plugin/` in
-[the repository](https://github.com/ddaanet/autodrive-handoff) — not installed
+[the repository](https://github.com/ddaanet/handoff) — not installed
 by this marketplace entry. From a clone of it, Vibe takes a copy of that
 directory in `~/.vibe/plugins/`, agy runs
 `agy plugin install ./agent-plugin`, and each reads the frame through the
@@ -45,7 +47,7 @@ published with the next release. Then add the marketplace and install:
 
 ```
 codex plugin marketplace add <marketplace>
-codex plugin add autodrive-handoff@<marketplace>
+codex plugin add handoff@<marketplace>
 ```
 
 `<marketplace>` is `owner/repo[@ref]` or a git URL, and the name
@@ -53,8 +55,8 @@ after the `@` is the one the marketplace is registered under. The plugin's
 SessionStart hook loads the frame at `startup`, `clear` and `compact`, but
 Codex runs a plugin hook only once you review it: open `/hooks` and approve
 it, and again after an update that changes it. The skills are
-`autodrive-handoff:handoff`, `:precompact`, `:autoname` and `:pending`, typed
-`$autodrive-handoff:handoff` since Codex has no slash spelling for a plugin
+`handoff:handoff`, `:precompact`, `:autoname` and `:pending`, typed
+`$handoff:handoff` since Codex has no slash spelling for a plugin
 skill. Transitions are prepared, not driven: type the `/clear`, or the bare
 `/compact` the `precompact` skill ends on.
 
@@ -64,10 +66,10 @@ Ask in plain words, or invoke a skill:
 
 | skill | use it |
 |---|---|
-| `/autodrive-handoff:handoff` | before a `/clear` |
-| `/autodrive-handoff:precompact` | before a `/compact` |
-| `/autodrive-handoff:autoname` | to name the session, and nothing else |
-| `/autodrive-handoff:pending` | to list the open decisions and remaining todos already loaded, with no tool calls unless the loaded frame was cut short |
+| `/handoff:handoff` | before a `/clear` |
+| `/handoff:precompact` | before a `/compact` |
+| `/handoff:autoname` | to name the session, and nothing else |
+| `/handoff:pending` | to list the open decisions and remaining todos already loaded, with no tool calls unless the loaded frame was cut short |
 
 Examples of what to say:
 
@@ -271,7 +273,7 @@ and writes](#what-the-plugin-runs-and-writes) lists every file.
 ## Uninstall
 
 ```
-/plugin uninstall autodrive-handoff@ddaanet
+/plugin uninstall handoff@ddaanet
 ```
 
 ## Further reading
@@ -284,7 +286,7 @@ write.
 ## Development
 
 The
-[design hub](https://github.com/ddaanet/autodrive-handoff/blob/main/docs/design.md)
+[design hub](https://github.com/ddaanet/handoff/blob/main/docs/design.md)
 and its nodes hold the design, among them how the mod drives the transition
 (the sentinel, stale-file handling, sessions sharing a root) and the checkpoint
 directive (memory commits, held and armed transitions).

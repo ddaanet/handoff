@@ -137,7 +137,7 @@ validation when its file was missing. A direction on the user's own
   headless run in an untrusted folder ignores AGENTS.md, so the line is skipped
   without a word.
 - **Install** is copy-plus-one-config-step, in `agent-plugin/README.md`; the
-  skills register as `autodrive_handoff:<name>`.
+  skills register as `handoff:<name>`.
 - **gitlore installs natively** (from 0.14.0, at `~/.vibe/plugins/gitlore`, a
   native Vibe plugin whose `plugin.json` carries the
   `extensions."ai.mistral.vibe"` block), so `gitlore:memory-writing` and
@@ -147,7 +147,7 @@ validation when its file was missing. A direction on the user's own
   checkpoint (payload on stdin from a skill-directory path), the schema fork,
   and gitlore's alias naming. Live, 2026-11-28, 3.0.1, headless `vibe --trust
   -p` in a clone of this repo, a fresh copy of `agent-plugin/` under a
-  separate `VIBE_HOME`: `/autodrive_handoff:handoff` resolved under that
+  separate `VIBE_HOME`: `/handoff:handoff` resolved under that
   slash-menu spelling, the skill ran `checkpoint.py` from its own directory,
   the dirty `gitlore-memory` submodule drew the memory directive, and the
   agent loaded `gitlore:commit`, showed a summary and stopped for approval. A
@@ -179,7 +179,7 @@ validation when its file was missing. A direction on the user's own
   as literal text, and no way to submit a prompt into the running TUI was
   found.
 - **Install** is `agy plugin install ./agent-plugin`; the same command is the
-  update. The skills register as `autodrive-handoff:<name>`.
+  update. The skills register as `handoff:<name>`.
 - **gitlore.** Its skills register under agy under their exact names, and
   `gitlore:commit` is the only one that was run there. `gitlore:resolve`
   dispatches gitlore's `memory-merger` agent, which `agy plugin validate` says
@@ -188,16 +188,16 @@ validation when its file was missing. A direction on the user's own
   to run outside agy's terminal sandbox, where `.git` was read-only in the live
   test.
 - **Verification, live, 2026-12-02**, interactive agy 1.5.21 (Linux), a scratch
-  repo with the tree copied to `.agents/plugins/autodrive-handoff/`: both
+  repo with the tree copied to `.agents/plugins/handoff/`: both
   includes in the rules at startup, current after an on-disk edit and after an
-  interactive `/clear` (the includes are no longer used, above); `autodrive-handoff:handoff` read `SKILL.md` by absolute
+  interactive `/clear` (the includes are no longer used, above); `handoff:handoff` read `SKILL.md` by absolute
   path, ran `checkpoint.py` from that directory and ended on the `/clear` then
   `/rename <title>` line, which titled the fresh conversation when typed;
-  `autodrive-handoff:precompact`'s `/compact <direction>` line, pasted,
+  `handoff:precompact`'s `/compact <direction>` line, pasted,
   compacted the conversation and agy answered from the two files on disk;
-  `autodrive-handoff:pending` listed the right items. In an isolated HOME, `agy
+  `handoff:pending` listed the right items. In an isolated HOME, `agy
   plugin install ./agent-plugin` installed 4 skills to
-  `~/.gemini/config/plugins/autodrive-handoff`, and a second run replaced the
+  `~/.gemini/config/plugins/handoff`, and a second run replaced the
   installation and dropped stale files. Live, 2026-12-01: the absent-include
   literal, a 5.7 KB include inlined whole, and SessionStart not firing on
   `/compact`. Docs only, and limits of the includes no longer used: the
@@ -241,7 +241,7 @@ decisions: `plans/2026-12-05-codex-port.md`.
   directory such as `/tmp` out of the agent's context; the two files' own
   ownership is not checked.
 - **Install** is `codex plugin marketplace add <source>` then `codex plugin
-  add autodrive-handoff@<marketplace>`; Codex takes the first marketplace file
+  add handoff@<marketplace>`; Codex takes the first marketplace file
   found, `.agents/plugins/marketplace.json` before
   `.claude-plugin/marketplace.json` (`core-plugins/src/marketplace.rs:20-24`,
   read at `rust-v0.163.0`).
@@ -252,8 +252,8 @@ decisions: `plans/2026-12-05-codex-port.md`.
   `plugin.json` carries the Agent Plugins `$schema`, and reads that root
   manifest before `.codex-plugin/` (`core-plugins/src/loader.rs:966-976`, per
   `plans/2026-12-01-codex-agy-ports.md`).
-- **Skills** register as `autodrive-handoff:<name>`, hyphens kept, and have no
-  slash spelling: the user types `$autodrive-handoff:handoff`, or names the
+- **Skills** register as `handoff:<name>` and have no
+  slash spelling: the user types `$handoff:handoff`, or names the
   skill in plain text.
 - **A plugin hook runs only once reviewed.** Until the user approves it in
   `/hooks`, Codex lists it as untrusted and the frame does not load; an edit to
