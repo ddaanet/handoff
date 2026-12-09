@@ -17,7 +17,8 @@ Report the pending work in `TODO.md` at the project root: its
 2. List the open decisions and remaining items, grouped as they appear
    ("Open decisions" / "Remaining"). Trim for brevity; do not re-derive
    or editorialize beyond that.
-3. An empty file lists nothing: say so plainly. When no `TODO.md` is
+3. A file with no items, or only the placeholder heading `# Empty todo
+   list`, lists nothing: say so plainly. When no `TODO.md` is
    found, say so and name the directory the search stopped at.
 
 ## Anti-patterns
