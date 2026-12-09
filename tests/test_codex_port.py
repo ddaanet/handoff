@@ -299,6 +299,24 @@ def test_a_symlinked_file_is_absent(
         assert rest == f"\n{TASK}\n\nNo todo.\n"
 
 
+@pytest.mark.parametrize("linked", ["TASK.md", "TODO.md"])
+def test_a_subdirectory_holding_only_a_link_is_not_the_root(
+    plugin: Path, project: Path, tmp_path: Path, linked: str
+) -> None:
+    """A link does not make its directory the root, so the walk goes on to the
+    git root's valid frame instead of stopping at a directory `_body` rejects."""
+    (project / ".git").mkdir()
+    (project / "TASK.md").write_text(TASK + "\n")
+    (project / "TODO.md").write_text(TODO + "\n")
+    target = tmp_path / "target.md"
+    target.write_text("## Current task\n\nLINKED TARGET\n")
+    below = project / "sub"
+    below.mkdir()
+    (below / linked).symlink_to(target)
+    rest = context(load_frame(plugin, below, tmp_path))
+    assert rest == f"\n{TASK}\n\n{TODO}\n"
+
+
 def test_a_session_cwd_below_the_root_gets_the_frame(
     plugin: Path, project: Path, tmp_path: Path
 ) -> None:

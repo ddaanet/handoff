@@ -89,7 +89,10 @@ def _owned_git(directory: Path) -> bool:
 
 def _has_file(directory: Path) -> bool:
     """Return whether directory holds a regular TASK.md or TODO.md."""
-    return (directory / "TASK.md").is_file() or (directory / "TODO.md").is_file()
+    return any(
+        not (path := directory / name).is_symlink() and path.is_file()
+        for name in ("TASK.md", "TODO.md")
+    )
 
 
 def _body(path: Path) -> str | None:
