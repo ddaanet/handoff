@@ -1,0 +1,2 @@
+# claude.ai refuses a plugin with files in bin/, though Claude Code loads it; the shims there are the plugin's PATH entry points.
+bin
