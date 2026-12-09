@@ -134,7 +134,7 @@ JSON
 
 `task` and `todo` are both required, each carrying content as a string or an
 object naming an action. A content string replaces the whole file, so a `todo`
-string carries every open item still listed. `{"action": "clear"}` removes that
+string carries every open item still listed. `{"action": "clear"}` empties that
 file — for `task`, this is how a boundary with nothing to carry says so; for
 `todo`, it says every item landed. When the call has nothing to say about the
 list, send `{"action": "keep"}`, which leaves it untouched: `keep` is the
@@ -167,7 +167,7 @@ call, and its output is one part, naming the line to end on.
 - `"continue": true` for a prepared compaction. Nothing submits it, and the
   checkpoint rejects it.
 - A `rename` field in the checkpoint payload. A rename is
-  `/autodrive-handoff:autoname`'s job when wanted, and the checkpoint rejects it here.
+  `/handoff:autoname`'s job when wanted, and the checkpoint rejects it here.
 - Reading `TASK.md`, `TODO.md`, or any other project file "to check"
   before deciding what to write in Step 2. The decision comes from the
   conversation already in context.

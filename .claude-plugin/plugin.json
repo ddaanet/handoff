@@ -1,15 +1,15 @@
 {
-  "name": "autodrive-handoff",
-  "version": "0.25.0",
+  "name": "handoff",
+  "version": "0.26.0",
   "description": "Task snapshot that survives a /clear or /compact in Claude Code: the agent writes the current task to TASK.md and the open decisions and remaining todos to TODO.md, in the project root, and a SessionStart hook injects them verbatim into the next session. Also names the session and drives an attended compact-and-continue.",
   "author": {
     "name": "David Allouche",
     "email": "david@allouche.net"
   },
-  "homepage": "https://github.com/ddaanet/autodrive-handoff",
-  "repository": "https://github.com/ddaanet/autodrive-handoff",
-  "documentationUrl": "https://github.com/ddaanet/autodrive-handoff#readme",
-  "termsOfServiceUrl": "https://github.com/ddaanet/autodrive-handoff/blob/main/LICENSE",
-  "privacyPolicyUrl": "https://github.com/ddaanet/autodrive-handoff#privacy",
+  "homepage": "https://github.com/ddaanet/handoff",
+  "repository": "https://github.com/ddaanet/handoff",
+  "documentationUrl": "https://github.com/ddaanet/handoff#readme",
+  "termsOfServiceUrl": "https://github.com/ddaanet/handoff/blob/main/LICENSE",
+  "privacyPolicyUrl": "https://github.com/ddaanet/handoff#privacy",
   "license": "MIT"
 }

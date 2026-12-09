@@ -25,7 +25,7 @@ class FilePlan(NamedTuple):
     test and the entry cap (FR14).
     """
 
-    act: Literal["write", "remove", "none"]
+    act: Literal["write", "none"]
     path: Path
     body: str
 
@@ -86,11 +86,12 @@ def read_lenient(field: str, path: Path) -> str:
 def plan_task(root: Path, action: str, content: str) -> FilePlan:
     """Resolve the task write or clear to a plan (FR5).
 
-    A content string is written as given; only `clear` removes the file.
+    A content string is written as given; `clear` writes the placeholder, a
+    heading alone, which the loader skips as it does an absent file.
     """
     path = check_target("task", root, HANDOFF_REL_TASK)
     if action == "clear":
-        return FilePlan("remove", path, "")
+        return FilePlan("write", path, TASK_PLACEHOLDER)
     return FilePlan("write", path, content)
 
 
@@ -98,14 +99,14 @@ def plan_todo(root: Path, action: str, content: str, old: str, new: str) -> File
     """Resolve the todo write, edit, clear or keep to a plan (FR5).
 
     A content string and an edit's result are written as given, whatever is left
-    in them; only `clear` removes the file. `edit` errors here, ahead of any
+    in them; `clear` writes the placeholder. `edit` errors here, ahead of any
     write, when the file is absent or `old` does not occur in it exactly once.
     """
     path = check_target("todo", root, HANDOFF_REL_TODO)
     if action == "keep":
         return FilePlan("none", path, "")
     if action == "clear":
-        return FilePlan("remove", path, "")
+        return FilePlan("write", path, TODO_PLACEHOLDER)
     if action == "edit":
         if not path.is_file():
             lib.err(
@@ -116,16 +117,22 @@ def plan_todo(root: Path, action: str, content: str, old: str, new: str) -> File
     return FilePlan("write", path, content)
 
 
+# What `clear` leaves, an ATX heading alone: `is_empty_body` finds no body in
+# it, so the next frame omits the half, and a file that stays keeps the next
+# entry an ordinary edit instead of a recreated file.
+TASK_PLACEHOLDER = "# No current task\n"
+TODO_PLACEHOLDER = "# Empty todo list\n"
+
+
 def body_after(plan: FilePlan) -> str:
     """Return the text the half holds once the plan is applied.
 
-    A write's content, nothing after a removal, and for a plan that leaves the
-    file alone the file as it stands (nothing when absent), read for the last
-    only.
+    A write's content, and for a plan that leaves the file alone the file as it
+    stands (nothing when absent), read for the last only.
     """
     if plan.act == "write":
         return plan.body
-    if plan.act == "remove" or not plan.path.is_file():
+    if not plan.path.is_file():
         return ""
     return read_lenient(plan.path.name, plan.path)
 
@@ -139,18 +146,15 @@ def has_body_after(plan: FilePlan) -> bool:
 
 
 def apply_plan(plan: FilePlan) -> None:
-    """Perform the write or unlink a plan names.
+    """Perform the write a plan names.
 
-    A write lands through a sibling temporary file renamed onto the name, and
-    the unlink removes the name itself, so neither follows a symlink that
-    appeared there after resolution refused one. A filesystem failure surfaces
-    as it is, every payload failure having been found while the plans were being
-    resolved.
+    A write lands through a sibling temporary file renamed onto the name, so it
+    does not follow a symlink that appeared there after resolution refused one.
+    A filesystem failure surfaces as it is, every payload failure having been
+    found while the plans were being resolved.
     """
     if plan.act == "write":
         write_replacing(plan.path, plan.body)
-    elif plan.act == "remove":
-        plan.path.unlink(missing_ok=True)
 
 
 def write_replacing(path: Path, body: str, *, prefix: str | None = None) -> None:

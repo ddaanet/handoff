@@ -1,8 +1,8 @@
 # handoff — Design Notes
 
-Condensed rationale. Full design doc is <https://github.com/ddaanet/autodrive-handoff/blob/main/docs/design.md>; the
+Condensed rationale. Full design doc is <https://github.com/ddaanet/handoff/blob/main/docs/design.md>; the
 dated write-time records of design changes up to 2026-10-31 are in
-<https://github.com/ddaanet/autodrive-handoff/tree/changelog-archive/docs/changelog>.
+<https://github.com/ddaanet/handoff/tree/changelog-archive/docs/changelog>.
 
 ## The residual
 
@@ -63,7 +63,7 @@ redundant second capture in the one register that does the harm. The
 per-session file list is likewise dropped: the honest working set is
 the harness's own `gitStatus` block at load time, current after the
 prior session's commits landed. See
-<https://github.com/ddaanet/autodrive-handoff/blob/changelog-archive/docs/changelog/2026-07-17-task-frame-drops-transcript.md>.
+<https://github.com/ddaanet/handoff/blob/changelog-archive/docs/changelog/2026-07-17-task-frame-drops-transcript.md>.
 
 ## Why markdown template, not JSON schema
 
@@ -103,8 +103,8 @@ committed but the two agent-authored files.
 
 ## What is guarded
 
-Neither file is. `TASK.md` is replaced whole or removed at every boundary,
-as the payload says, and `TODO.md` is the agent's own scratch list
+Neither file is. `TASK.md` is replaced whole or cleared to its placeholder
+at every boundary, as the payload says, and `TODO.md` is the agent's own scratch list
 (FR4), so a direct edit of either is an ordinary edit, and nothing stages
 them: they are tracked like any file and ride the next commit. The one
 checkpoint-only file is the `.claude/autodrive` sentinel (FR3), which names
