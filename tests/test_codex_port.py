@@ -304,7 +304,8 @@ def test_a_subdirectory_holding_only_a_link_is_not_the_root(
     plugin: Path, project: Path, tmp_path: Path, linked: str
 ) -> None:
     """A link does not make its directory the root, so the walk goes on to the
-    git root's valid frame instead of stopping at a directory `_body` rejects."""
+    git root's valid frame instead of stopping at a directory `_body`
+    rejects."""
     (project / ".git").mkdir()
     (project / "TASK.md").write_text(TASK + "\n")
     (project / "TODO.md").write_text(TODO + "\n")
