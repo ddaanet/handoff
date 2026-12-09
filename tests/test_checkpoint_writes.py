@@ -101,7 +101,8 @@ def test_todo_clear_leaves_the_placeholder(tmp_path: Path, *, existed: bool) -> 
 def test_content_with_no_body_is_written_as_given(
     tmp_path: Path, field: str, body: str
 ) -> None:
-    """A content string is a write whatever it holds: only `clear` removes.
+    """A content string is a write whatever it holds: `clear` writes the
+    placeholder.
 
     Each body is one the emptiness rule reads as empty (test_is_empty_body),
     written over a pre-existing file so that a removal and a skipped write would
