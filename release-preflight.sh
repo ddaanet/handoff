@@ -112,7 +112,11 @@ report_dirty() {
 }
 
 common_preflight() {
-    [ -f "$manifest" ] || die "$manifest not found — run from the plugin root"
+    if [ -n "${PLUGIN_DEV_PLUGIN_ROOT:-}" ]; then
+        [ -f "$manifest" ] || die "$manifest not found — PLUGIN_DEV_PLUGIN_ROOT=$PLUGIN_DEV_PLUGIN_ROOT names no directory with a manifest, relative to the repo root"
+    else
+        [ -f "$manifest" ] || die "$manifest not found — run from the plugin root"
+    fi
     # The clean-tree check exempts the handoff files, and bump_commit_tag stages
     # them as they are on disk, which marks an unmerged one resolved and commits
     # its conflict markers. So an unmerged one refuses, before anything else.

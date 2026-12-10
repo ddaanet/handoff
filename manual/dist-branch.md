@@ -10,7 +10,9 @@ only the paths it lists. Nothing changes for a plugin without a `dist.include`.
 To opt in:
 
 1. Create `dist.include` at the repo root, one path per line, relative to the
-   root: the plugin's shipped paths, for example
+   plugin root (the repo root, or the directory `PLUGIN_DEV_PLUGIN_ROOT` names,
+   whose contents then sit at the `dist` tree's root): the plugin's shipped
+   paths, for example
 
    ```text
    .claude-plugin

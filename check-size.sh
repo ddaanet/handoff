@@ -5,7 +5,7 @@
 # all of its bytes, whitespace and newlines included, as `wc -c` counts them.
 # Exemptions are listed one per line in the root size.exempt, each with a reason.
 #
-# Usage: bash toolkit/check-size.sh   (no arguments, from anywhere in the tree)
+# Usage: bash plugin-dev/check-size.sh   (no arguments, from anywhere in the tree)
 # Exit 0 prints one sign-off line on stdout. Exit 1 prints one stderr line per
 # failure, and a hint after any overage.
 
@@ -109,7 +109,8 @@ is_generated() {
     return 1
 }
 
-# is_builtin <path>: the shared scope skip (plugin-dev/ and root plans/), and
+# is_builtin <path>: the shared scope skip (root plans/, and plugin-dev/ unless
+# PLUGIN_DEV_SOURCE is non-empty), and
 # uv.lock or package-lock.json as the basename at any depth.
 is_builtin() {
     if in_scope_skip "$1"; then

@@ -47,7 +47,7 @@ resume_preflight() {
         # Herestring, not a pipe: a pipe's `grep -qxF` can exit 0 on its first
         # match while `printf` is still writing, and SIGPIPE-killed `printf`
         # reports 141 over `grep`'s 0 under `pipefail`, promoting the wrong
-        # side's status. `toolkit/version-guard.sh`'s tag filter,
+        # side's status. `plugin-dev/version-guard.sh`'s tag filter,
         # `grep -E '…' <<<"$listing"`, is the in-repo precedent for this fix.
         if grep -qxF -- "$tag" <<<"$origin_tag_list"; then
             # Origin already has the tag this clone is missing: the release

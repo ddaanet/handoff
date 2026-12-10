@@ -1,0 +1,9 @@
+{
+  "name": "plugin-rig",
+  "version": "0.21.0",
+  "description": "Hooks for Claude Code plugin repositories that vendor the claude-plugin-dev toolkit: the plugin.json version guard and the dogfood hooks.",
+  "author": {
+    "name": "David Allouche"
+  },
+  "license": "MIT"
+}
