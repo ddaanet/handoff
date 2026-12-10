@@ -19,8 +19,9 @@
 #
 # The files read are the Markdown files on disk that git does not ignore,
 # tracked or not (`git ls-files -co --exclude-standard`), always from disk:
-# never a file under plugin-dev/, the vendored toolkit, nor under plans/,
-# nor one inside a submodule. Two checks:
+# never a file under plugin-dev/, the vendored toolkit (unless
+# PLUGIN_DEV_SOURCE is non-empty, set by the repo that is its source), nor under
+# plans/, nor one inside a submodule. Two checks:
 #
 #   resolves               the target exists: git lists it, tracked or
 #                          untracked but not ignored, and it is on disk; or it
@@ -31,7 +32,8 @@
 #                          one per line with # comments, or, with no such file,
 #                          docs/changelog, whose dated records stay true about
 #                          a file deleted later. plans/ is never read, like
-#                          plugin-dev/, whatever refs.exempt says.
+#                          plugin-dev/ outside PLUGIN_DEV_SOURCE, whatever
+#                          refs.exempt says.
 #   shipped stays shipped  with a dist.include, or --shipped, a reference from
 #                          a shipped file reaches a shipped file that exists.
 #                          No exemption applies. The set is read by
@@ -259,7 +261,8 @@ in_tree() {
 }
 
 # load_exempt: sets exempt=() from refs.exempt, or to the default. plans/ and
-# plugin-dev/ are never listed here: the read loop drops them whatever the list says.
+# plugin-dev/ are never listed here: the read loop drops them whatever the list
+# says (plugin-dev/ unless PLUGIN_DEV_SOURCE is set).
 load_exempt() {
     exempt=()
     if [ ! -f refs.exempt ]; then

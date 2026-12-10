@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# shellcheck source-path=SCRIPTDIR  # follow the sourced sibling (needs -x)
+# shellcheck source-path=SCRIPTDIR  # follow the sourced siblings (needs -x)
 # The dist branch's one script. Run from a plugin repo's root, or given the
 # root (paths), it reads the dist.include allowlist and does the jobs release.sh
 # and dogfood.sh need:
@@ -12,6 +12,14 @@
 #   commit <src> <tree> <ver> [<parent>] print a commit of <tree>, author and committer copied from <src>
 #   paths <root> [<dir>]                 print <root>/dist.include's paths, NUL-delimited; each must
 #                                        exist in <dir>, which is <root> unless given
+#
+# validate's functions live in dist-validate.sh, and the PLUGIN_DEV_PLUGIN_ROOT
+# reading in plugin-root.sh, both sourced from beside this script.
+#
+# PLUGIN_DEV_PLUGIN_ROOT, when set to other than `.`, names the plugin's
+# directory relative to the repo root: tree and paths read the listed paths
+# relative to it, and the tree holds its contents at its own root. dist.include
+# and dist.validate-allow stay at the repo root, and a build recipe runs there.
 #
 # The allowlist is one path per line, relative to the root. Blank lines and
 # lines starting with # are skipped; a trailing / is stripped. Paths are
@@ -31,10 +39,17 @@ main() {
     local cmd="${1:-}"
     problems=0
     [ $# -eq 0 ] || shift
+    # The plugin root: "" for the repo root itself.
+    # shellcheck source=plugin-root.sh
+    source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/plugin-root.sh"
+    plugin_root_sub
     case "$cmd" in
         enabled) cmd_enabled "$@" ;;
         tree) cmd_tree "$@" ;;
-        validate) cmd_validate "$@" ;;
+        validate)
+            # shellcheck source=dist-validate.sh
+            source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/dist-validate.sh"
+            cmd_validate "$@" ;;
         commit) cmd_commit "$@" ;;
         paths) cmd_paths "$@" ;;
         *) die "unknown subcommand '$cmd': expected enabled, tree, validate, commit or paths" ;;
@@ -51,7 +66,7 @@ cmd_enabled() {
 cmd_tree() {
     [ $# -eq 1 ] || die "usage: dist.sh tree <commit>"
     local commit manifest_sha i p path mode sha meta entry included
-    local count tree
+    local count tree base
     commit="$(git rev-parse --verify --quiet "$1^{commit}")" || die "'$1' is not a commit"
     command -v jq >/dev/null 2>&1 || die "jq is not on PATH; tree reads the license from plugin.json"
     make_tmp
@@ -59,6 +74,12 @@ cmd_tree() {
         || die "no dist.include in $commit: the plugin is not opted in"
     git cat-file blob "$commit:dist.include" > "$tmp/allow"
     read_allowlist "$tmp/allow" "$tmp/listed"
+    base="$commit"
+    if [ -n "$sub" ]; then
+        [ "$(git cat-file -t "$commit:$sub/.claude-plugin/plugin.json" 2>/dev/null)" = blob ] \
+            || die "PLUGIN_DEV_PLUGIN_ROOT=$PLUGIN_DEV_PLUGIN_ROOT names no directory with a .claude-plugin/plugin.json in $commit"
+        base="$commit:$sub"
+    fi
 
     listed=()
     while IFS= read -r -d '' p; do
@@ -72,10 +93,10 @@ cmd_tree() {
         i=$((i + 1))
     done
 
-    # Every entry of the commit, recursive. An entry is in the result when it
-    # equals a listed path or sits under one, and, after a build, when the build
-    # left it a file (a gitlink: a directory) at that path.
-    git ls-tree --full-tree -r -z "$commit" > "$tmp/ls"
+    # Every entry of the commit's plugin root, recursive. An entry is in the
+    # result when it equals a listed path or sits under one, and, after a build,
+    # when the build left it a file (a gitlink: a directory) at that path.
+    git ls-tree --full-tree -r -z "$base" > "$tmp/ls"
     : > "$tmp/info"
     build_copy "$commit"
     while IFS= read -r -d '' entry; do
@@ -139,8 +160,9 @@ mark_listed() {
 # temporary index so neither the caller's index nor its worktree is read or
 # written: $tmp/copy, which dist_has_build judges and where the build runs, and,
 # only when the build exists, $tmp/orig, never touched. Sets built to 1 then,
-# else 0. dist_has_build is the one judge of the justfile and answers 1, with no
-# need of just, for a commit with none.
+# and points copy and orig at the plugin root inside each, else 0.
+# dist_has_build is the one judge of the justfile and answers 1, with no need of
+# just, for a commit with none.
 build_copy() {
     local here
     built=0
@@ -157,6 +179,8 @@ build_copy() {
         checkout_commit "$1" "$orig"
         dist_run_build "$copy"
         built=1
+        copy="$copy${sub:+/$sub}"
+        orig="$orig${sub:+/$sub}"
     fi
 }
 
@@ -225,101 +249,6 @@ file_mode() {
     fi
 }
 
-cmd_validate() {
-    [ $# -eq 1 ] || [ $# -eq 2 ] || die "usage: dist.sh validate <tree> [<commit>]"
-    command -v claude >/dev/null 2>&1 \
-        || die "claude is not on PATH; validate runs claude plugin validate --strict"
-    local tree commit="" rc=0
-    tree="$(git rev-parse --verify --quiet "$1^{tree}")" || die "'$1' is not a tree"
-    if [ $# -eq 2 ]; then
-        commit="$(git rev-parse --verify --quiet "$2^{commit}")" || die "'$2' is not a commit"
-    fi
-    make_tmp
-    mkdir "$tmp/plugin"
-    git archive "$tree" | tar -x -C "$tmp/plugin" || die "could not extract $tree"
-    if [ -n "$commit" ] && git cat-file -e "$commit:dist.validate-allow" 2>/dev/null; then
-        validate_allowing "$commit"
-    fi
-    # claude's stdout goes to stderr: this script's stdout carries nothing here.
-    run_validate 1>&2 || rc=$?
-    exit "$rc"
-}
-
-# validate_allowing <commit>: validate $tmp/plugin from claude's JSON report,
-# passing a strict failure whose report holds no error and at least one
-# warning, each with a path <commit>'s dist.validate-allow lists. Matching is
-# on the path alone, exact: the message wording drifts between Claude Code
-# versions and the code is null. An entry matching no warning is named as
-# stale, not refused: a later Claude Code may drop or rename the warning, and
-# the leftover entry must not block a release. Exits.
-validate_allowing() {
-    local rc=0 i n errors p m listed
-    local allowed=() matched=() accepted=() unlisted=()
-    command -v jq >/dev/null 2>&1 \
-        || die "jq is not on PATH; validate reads claude's JSON report to apply dist.validate-allow"
-    git cat-file blob "$1:dist.validate-allow" > "$tmp/accept"
-    # One warning path per line; blank lines and # comments skipped. A blank at
-    # either end is refused: exact matching would never match the entry.
-    if grep -q $'\r' "$tmp/accept"; then
-        die "dist.validate-allow has CRLF line endings (a carriage return); save it with LF"
-    fi
-    i=0
-    while IFS= read -r p || [ -n "$p" ]; do
-        i=$((i + 1))
-        case "$p" in
-            ''|'#'*) ;;
-            [[:blank:]]*|*[[:blank:]]) problem "dist.validate-allow line $i '$p' has a leading or trailing blank" ;;
-            *) allowed+=("$p") ;;
-        esac
-    done < "$tmp/accept"
-    [ "$problems" -eq 0 ] || exit 1
-    n=${#allowed[@]}
-    run_validate --json > "$tmp/report" || rc=$?
-    : > "$tmp/warnings"
-    # A clean report (exit 0 under --strict) holds no warning: nothing to read.
-    if [ "$rc" -ne 0 ] && ! {
-        errors="$(jq -e '[.. | objects | .errors? | arrays | .[]] | length' "$tmp/report")" \
-        && jq -j '.. | objects | .warnings? | arrays | .[]
-            | "\(.path // "")\u0000\(.message // "")\u0000"' \
-            "$tmp/report" > "$tmp/warnings"; }; then
-        run_validate 1>&2 || true
-        problem "claude plugin validate --json gave no report jq could read"
-        exit "$rc"
-    fi
-    while IFS= read -r -d '' p && IFS= read -r -d '' m; do
-        listed=0
-        for ((i = 0; i < n; i++)); do
-            [ "$p" != "${allowed[$i]}" ] || { listed=1; matched[i]=1; }
-        done
-        if [ "$listed" -eq 1 ]; then accepted+=("$p: $m"); else unlisted+=("$p"); fi
-    done < "$tmp/warnings"
-    if [ "$rc" -eq 0 ] || { [ "$errors" -eq 0 ] && [ "${#accepted[@]}" -gt 0 ] \
-        && [ "${#unlisted[@]}" -eq 0 ]; }; then
-        for m in ${accepted[@]+"${accepted[@]}"}; do
-            printf 'dist: validate accepts a warning dist.validate-allow lists: %s\n' "$m" >&2
-        done
-        for ((i = 0; i < n; i++)); do
-            [ -n "${matched[$i]:-}" ] || printf "dist: dist.validate-allow lists '%s', which matches no warning; remove the stale entry\n" "${allowed[$i]}" >&2
-        done
-        exit 0
-    fi
-    run_validate 1>&2 || true
-    if [ "$errors" -gt 0 ]; then
-        problem "claude plugin validate reported $errors error(s); dist.validate-allow accepts warnings only"
-    elif [ "${#accepted[@]}" -eq 0 ] && [ "${#unlisted[@]}" -eq 0 ]; then
-        problem "claude plugin validate failed with no warning for dist.validate-allow to accept"
-    fi
-    for p in ${unlisted[@]+"${unlisted[@]}"}; do
-        problem "dist.validate-allow does not list the warning on '$p'"
-    done
-    exit "$rc"
-}
-
-# run_validate [<flag>...]: claude plugin validate --strict over $tmp/plugin.
-run_validate() {
-    (cd "$tmp/plugin" && claude plugin validate --strict "$@" "$tmp/plugin")
-}
-
 cmd_commit() {
     [ $# -eq 3 ] || [ $# -eq 4 ] || die "usage: dist.sh commit <source-commit> <tree> <version> [<parent>]"
     local src tree version an ae ad cn ce cd msg parent=""
@@ -345,8 +274,8 @@ cmd_commit() {
 cmd_paths() {
     [ $# -eq 1 ] || [ $# -eq 2 ] || die "usage: dist.sh paths <root> [<dir>]"
     local root="$1" dir="${2:-$1}" p where
-    where="$dir"
-    [ "$dir" = "$root" ] || where="the build of $root"
+    if [ "$dir" = "$root" ]; then where="$dir${sub:+/$sub}"; else where="the build of $root"; fi
+    dir="$dir${sub:+/$sub}"
     [ -f "$root/dist.include" ] || exit 3
     make_tmp
     read_allowlist "$root/dist.include" "$tmp/listed"

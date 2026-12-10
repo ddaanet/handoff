@@ -8,7 +8,7 @@
 # and commands are the .md files under agents/ and commands/ at any depth. Other
 # .md files under a skill are reference files and are not read.
 #
-# Usage: bash toolkit/check-frontmatter.sh [root]
+# Usage: bash plugin-dev/check-frontmatter.sh [root]
 # The root defaults to the current directory and must lie inside a git work
 # tree; a root below the repository's top level reads that subtree alone.
 # Exit 0 prints one sign-off line on stdout. Exit 1 prints one stderr line per

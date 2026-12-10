@@ -80,18 +80,21 @@ dotfiles).
 - **`run-bats.sh`** — opt-in quiet runner for `bats`: failures and a pass, fail
   and skip count instead of the TAP stream.
 - **`install.sh`** — one-shot install script: vendors the toolkit (resolving the
-  newest `dist-` tag when no ref is given), inserts the justfile import line,
-  and wires the version-guard hook and the two dogfood hooks into
-  `.claude/settings.json`. Idempotent.
+  newest `dist-` tag when no ref is given) and inserts the justfile import line.
+  Idempotent.
+- **`.claude-plugin/plugin.json`, `hooks/hooks.json`** — make this tree the
+  `plugin-rig` plugin, which registers the version-guard and the two dogfood
+  hooks. A plugin enables it at project scope; see
+  [Installing in a plugin](#installing-in-a-plugin).
 
 ## Versioning
 
 Each release cuts **two** tags. `vX.Y.Z` is the source tag; `dist-vX.Y.Z` is
-what consumers vendor — a `git subtree split --prefix=toolkit` of the same
-commit, so its root tree is only the consumer-facing files. Vendoring a source
-tag would copy this repo's whole working environment (its `memory` submodule,
-`.claude/`, `CLAUDE.md`, its own justfile) into the plugin, so both `install.sh`
-and `update-plugin-dev` refuse a `vX.Y.Z` ref and name the `dist-` one instead.
+what consumers vendor — a dist commit of the same release, so its root tree is
+only the consumer-facing files. Vendoring a source tag would copy this repo's
+whole working environment (its `memory` submodule, `.claude/`, `CLAUDE.md`, its
+own justfile) into the plugin, so both `install.sh` and `update-plugin-dev`
+refuse a `vX.Y.Z` ref and name the `dist-` one instead.
 
 **Always pin to a tag.** Tracking `main` defeats reproducibility — a consumer
 plugin's old git tags should still resolve to the exact toolkit content that was
@@ -111,7 +114,7 @@ curl -fsSL "https://raw.githubusercontent.com/$repo/$tag/install.sh" \
     | bash -s -- "$tag"
 ```
 
-A `dist-` tag's root tree *is* `toolkit/`, so that URL serves the same
+A `dist-` tag's root tree *is* `plugin-dev/`, so that URL serves the same
 `install.sh` the plugin is about to vendor, at the same ref. Handing the
 resolved tag to the script keeps the two in lockstep and saves it a second
 `ls-remote`.
@@ -120,29 +123,16 @@ This block never names a version, so it cannot go stale. To pin an older
 version, substitute its dist tag in both places. The first install needs `curl`;
 nothing else here does.
 
-`install.sh` does three things:
+`install.sh` does two things:
 
 1. `git subtree add --prefix=plugin-dev … dist-vX.Y.Z --squash` (vendors the
    toolkit at the resolved or given dist tag).
 2. Adds `import 'plugin-dev/release.just'` to the plugin's `justfile` (creating
    one if absent).
-3. Wires the version-guard hook and the two dogfood hooks, the `PreToolUse` copy
-   guard and the `SessionStart` check, into `.claude/settings.json`, and adds
-   `./plugin-dev` to its `sandbox.filesystem.denyWrite`, so a sandboxed command
-   cannot rewrite the hook scripts the hooks run unsandboxed.
 
 It's idempotent — re-running with everything already in place is a no-op. The
-vendored copy at `plugin-dev/install.sh` can be re-run after clone or after
-wiring drift to repair the wiring without re-vendoring.
-
-The hook commands double-quote `${CLAUDE_PROJECT_DIR}`, so a plugin checked out
-under a path with a space still runs them. Earlier releases wrote the
-version-guard command unquoted, and Claude Code treats the failure of that
-command as a non-blocking error: the guard failed open, silently. A re-run
-rewrites that entry to the quoted form in place, under whatever matcher you gave
-it, and reports `version-guard hook requoted`. `update-plugin-dev` does not
-re-run the installer, so a plugin vendored before the change gets the fix by
-running `bash plugin-dev/install.sh` once, from your own shell.
+vendored copy at `plugin-dev/install.sh` can be re-run to restore a removed
+justfile import without re-vendoring.
 
 Then define two project-specific recipes in `justfile`: `precommit`, your commit
 gate, and `prerelease`, the gate `release` depends on.
@@ -173,29 +163,34 @@ prerelease: precommit evals
 recipe that doesn't exist, so omitting it fails every recipe immediately with
 `unknown dependency prerelease` — not silently at release time.
 
-Commit:
+Enable the toolkit's hooks, which ship as the `plugin-rig` plugin, and commit;
+the install writes the `.claude/settings.json` the commit adds, recording the
+plugin at project scope. The plugin install works from the 0.21.0 release on,
+which publishes its marketplace entry. Registering the `ddaanet` marketplace is
+needed once per machine.
 
 ```sh
+claude plugin marketplace add ddaanet/plugins
+claude plugin install plugin-rig@ddaanet --scope project
 git add plugin-dev justfile .claude/settings.json
 git commit -m "add claude-plugin-dev toolkit"
 ```
 
 Then follow [Dogfooding](#dogfooding) → [Setup](manual/dogfood.md#setup), which
-ends with a first `just dogfood`. The `SessionStart` hook the install wired
-warns on every session until the shim is on PATH, the sync refuses to run until
-git ignores the copy, and a launch before `just dogfood` has created it starts
-without the plugin and says so.
+ends with a first `just dogfood`. The `SessionStart` hook warns on every session
+until the shim is on PATH, the sync refuses to run until git ignores the copy,
+and a launch before `just dogfood` has created it starts without the plugin and
+says so.
 
 ## Updating in a plugin
 
-Once `install.sh` has added its `denyWrite` entry, the sandbox denies writes
-into `plugin-dev/`, so run `just update-plugin-dev` at the `!` prompt of an
-agent session, or in your own shell, not through the agent's Bash tool;
-sandboxed, it refuses up front. Any other sandboxed command that writes under
-`plugin-dev/` is refused too: a `git checkout`, `git merge`, `git rebase` or
-`git stash pop` that crosses a commit changing the vendored toolkit fails
-partway and can leave a half-applied checkout, so run those at the `!` prompt or
-in your own shell as well.
+When the sandbox denies writes into `plugin-dev/`, run `just update-plugin-dev`
+at the `!` prompt of an agent session, or in your own shell, not through the
+agent's Bash tool; sandboxed, it refuses up front. Any other sandboxed command
+that writes under `plugin-dev/` is refused too: a `git checkout`, `git merge`,
+`git rebase` or `git stash pop` that crosses a commit changing the vendored
+toolkit fails partway and can leave a half-applied checkout, so run those at the
+`!` prompt or in your own shell as well.
 
 ```sh
 just update-plugin-dev                 # newest dist tag on the remote
@@ -241,6 +236,14 @@ environment under `plugin-dev/` — most visibly a `plugin-dev/memory` gitlink
 that makes a bare `git submodule status` fail for the whole repo. No manual
 cleanup is needed: the first pull of a `dist-` tag deletes all of it in the same
 commit.
+
+## A plugin in a subdirectory
+
+`PLUGIN_DEV_PLUGIN_ROOT` names the plugin's directory relative to the repo root
+(default `.`). The release, the `dist` tree and the dogfood copy then read
+`.claude-plugin/plugin.json` and the `dist.include` paths under it; the root
+files `dist.include`, `release.manifests` and the justfile stay put. Export it
+from the justfile.
 
 ## Extra manifests
 

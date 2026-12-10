@@ -11,18 +11,17 @@
 # Mechanical: agent is not involved.
 set -euo pipefail
 
-input="$(cat)"
-file_path="$(jq -r '.tool_input.file_path // ""' <<<"$input")"
-[[ -n "$file_path" ]] || exit 0
-
 # CLAUDE_PROJECT_DIR, not the payload `cwd`: `cwd` tracks the Bash tool's
 # persistent shell and drifts with a `cd` or an /add-dir. Locating the
 # manifest from a drifted cwd finds nothing and exits 0 -- a silent, total
-# bypass. install.sh wires the hook command around CLAUDE_PROJECT_DIR for
-# the same reason. No fallback to the payload cwd: that reintroduces it.
+# bypass. No fallback to the payload cwd: that reintroduces it.
 project="${CLAUDE_PROJECT_DIR:-$PWD}"
 manifest="${project%/}/.claude-plugin/plugin.json"
 [[ -f "$manifest" ]] || exit 0
+
+input="$(cat)"
+file_path="$(jq -r '.tool_input.file_path // ""' <<<"$input")"
+[[ -n "$file_path" ]] || exit 0
 
 # Absolutise in shell rather than with `realpath -m`: BSD/macOS realpath
 # has no -m, so both substitutions come back empty, `[[ "" == "" ]]` is

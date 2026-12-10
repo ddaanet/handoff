@@ -35,7 +35,7 @@ extra_manifests_check() {
                 extra_problem "'$p' is not in canonical form (relative, no empty, . or .. component)"
                 continue ;;
         esac
-        if [ "$p" = ".claude-plugin/plugin.json" ]; then
+        if [ "$p" = "$manifest" ]; then
             extra_problem "'$p' is the main manifest, which the release bumps itself; do not list it"
             continue
         fi
@@ -66,7 +66,7 @@ extra_manifests_check() {
             continue
         fi
         if [ "$ver" != "$want" ]; then
-            extra_problem "$p is at $ver but .claude-plugin/plugin.json is at $want; every listed manifest must hold the same version"
+            extra_problem "$p is at $ver but $manifest is at $want; every listed manifest must hold the same version"
             continue
         fi
         extra_manifests+=("$p")

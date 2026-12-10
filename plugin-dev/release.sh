@@ -43,7 +43,12 @@ set -euo pipefail
 unset CDPATH   # else `cd` may echo its target into the $(cd … && pwd) capture
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-manifest=".claude-plugin/plugin.json"
+# PLUGIN_DEV_PLUGIN_ROOT: the plugin's directory relative to the repo root,
+# default `.`. The manifest path is relative to the CWD (the repo root).
+# shellcheck source=plugin-root.sh
+source "$here/plugin-root.sh"
+plugin_root_sub
+manifest="${sub:+$sub/}.claude-plugin/plugin.json"
 
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 note() { printf '%s\n' "$*"; }

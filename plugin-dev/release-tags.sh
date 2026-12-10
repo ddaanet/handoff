@@ -151,7 +151,7 @@ release_preflight() {
 
     # Catch a previous release that didn't fully complete (tag/manifest bumped,
     # marketplace bump never landed) before starting a new one on top of it.
-    bash "$here/check-version.sh" || {
+    bash "$here/check-version.sh" "$manifest" "$MARKETPLACE_DIR/.claude-plugin/marketplace.json" || {
         if [ "$verifiably_unpublished" = 1 ]; then
             # Decision 1: a marketplace entry that disagrees with the manifest
             # while no release is recorded anywhere is an anomaly, not a
@@ -174,11 +174,8 @@ release_preflight() {
                 || die "could not read $plugin_name's entry in $marketplace_json — nothing was done"
             # Empty rather than failed: jq matched no entry. check-version.sh
             # skips (exit 0) when the entry is absent, so on its exit-1 drift
-            # path the entry is always present — this only obtains if the two
-            # scripts resolved different manifests, which they do when
-            # release.sh is run from a plugin root other than the one vendoring
-            # it ($manifest is relative to the CWD, check-version.sh's default
-            # to the toolkit's own parent).
+            # path the entry is always present; it is handed this script's
+            # $manifest and marketplace path, so the two read the same files.
             [ -n "$market_version" ] \
                 || die "no $plugin_name entry in $marketplace_json to compare against — nothing was done"
             # "no vX.Y.Z tag", not "no release tag at all" and not "never

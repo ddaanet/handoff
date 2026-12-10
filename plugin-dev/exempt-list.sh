@@ -36,10 +36,13 @@ read_path_list() {
 }
 
 # in_scope_skip <path>: plugin-dev/ and root plans/ as whole leading
-# components. Both checks skip these always; no exempt list brings them back.
+# components. Both checks skip these; no exempt list brings them back. A
+# non-empty PLUGIN_DEV_SOURCE keeps plugin-dev/ in scope: it marks the repo whose
+# plugin-dev/ is the toolkit's source, not a vendored copy. plans/ is always out.
 in_scope_skip() {
     case $1 in
-        plugin-dev|plugin-dev/*|plans|plans/*) return 0 ;;
+        plans|plans/*) return 0 ;;
+        plugin-dev|plugin-dev/*) [ -z "${PLUGIN_DEV_SOURCE:-}" ] && return 0 ;;
     esac
     return 1
 }

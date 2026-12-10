@@ -9,8 +9,9 @@ without the file below, the release is exactly what it was.
 
 ## Opting in
 
-Add `release.manifests` at the plugin root. One path per line, relative to the
-plugin root, for example:
+Add `release.manifests` at the repo root. One path per line, relative to the
+repo root (which is the plugin root unless `PLUGIN_DEV_PLUGIN_ROOT` names a
+subdirectory), for example:
 
 ```text
 vibe-plugin/plugin.json

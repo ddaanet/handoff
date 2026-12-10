@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Install or re-wire the claude-plugin-dev toolkit in the current
-# Claude Code plugin repository.
+# Install the claude-plugin-dev toolkit in the current Claude Code plugin
+# repository.
 #
 # First-time install (toolkit not yet vendored). A dist- tag's root tree
-# IS toolkit/, so the tag being vendored also serves this file:
+# IS plugin-dev/, so the tag being vendored also serves this file:
 #
 #     repo=ddaanet/claude-plugin-dev
 #     cd /path/to/plugin
@@ -23,8 +23,9 @@
 # The script will:
 #   1. git subtree add the toolkit at plugin-dev/ (skipped if present)
 #   2. add 'import "plugin-dev/release.just"' to justfile
-#   3. wire the version-guard and dogfood hooks into .claude/settings.json, and
-#      add ./plugin-dev to its sandbox.filesystem.denyWrite
+#
+# It leaves .claude/settings.json alone: the hooks ship as the plugin-rig
+# plugin, and the next steps it prints say how to enable it.
 #
 # Re-run (after the toolkit is already vendored):
 #
@@ -47,24 +48,7 @@ if [ ! -f ".claude-plugin/plugin.json" ]; then
 fi
 
 changed=()
-settings=".claude/settings.json"
-# shellcheck disable=SC2016  # ${CLAUDE_PROJECT_DIR} is for Claude Code to expand at hook-fire time, not bash now.
-hook_cmd='bash "${CLAUDE_PROJECT_DIR}/plugin-dev/version-guard.sh"'
-# The spelling earlier releases wrote, unquoted: a project path holding a blank
-# split into two words and the guard failed open. Kept only so add_hook can
-# find it and migrate it; nothing writes it.
-# shellcheck disable=SC2016  # same: matched literally, never expanded here.
-legacy_hook_cmd='bash ${CLAUDE_PROJECT_DIR}/plugin-dev/version-guard.sh'
-
-# Pre-flight: validate any existing settings.json BEFORE the slow subtree
-# add, so a malformed file fails fast instead of leaving a half-installed
-# state behind.
-# jq's own parse error goes to stderr and names the line and column, which is
-# the only actionable half of this report — so it is not redirected away.
-if [ -f "$settings" ] && ! jq empty "$settings"; then
-    echo "error: $settings exists but is not valid JSON. Fix it first." >&2
-    exit 1
-fi
+setup=
 
 # 1. Vendor the toolkit if missing.
 if [ ! -d "$TOOLKIT_PREFIX" ]; then
@@ -147,6 +131,7 @@ if [ ! -d "$TOOLKIT_PREFIX" ]; then
     # change.
     git -c submodule.gitlore-memory.ignore=all subtree add --prefix="$TOOLKIT_PREFIX" "$TOOLKIT_URL" "$ref" --squash
     changed+=("$TOOLKIT_PREFIX/ (vendored at $ref)")
+    setup=1
 elif [ -n "$ref" ]; then
     echo "warning: $TOOLKIT_PREFIX/ already vendored — ignoring ref '$ref'." >&2
     echo "         to update, run: just update-plugin-dev $ref" >&2
@@ -176,133 +161,6 @@ EOF
     changed+=("justfile (created)")
 fi
 
-settings_mark=${#changed[@]}
-# 3. .claude/settings.json hook block. Append each hook only if not already
-# present, and write only if that changed something.
-#
-# An existing file and a missing one run the same pipeline, the missing one
-# seeded with {}, so a failure in any stage takes the one error branch: there
-# is no fallback that writes a stub of just the toolkit's hooks, which over an
-# existing settings.json would replace the consumer's whole configuration.
-#
-# A hook counts as present when any entry under its event carries its command,
-# whatever that entry's matcher, a missing one included: the consumer may have
-# rescoped it, and a second copy beside it would run the command twice wherever
-# the two matchers overlap. An empty matcher argument omits the key, which is
-# how SessionStart is wired.
-#
-# The optional fourth argument is a legacy spelling of the command, which
-# presence is blind to: it is an exact match, so the new spelling appended
-# beside an old one would run the guard twice. With it:
-#   - the command present: any legacy entry is removed, and an entry left with
-#     no hooks is dropped;
-#   - else the legacy present: its command is rewritten in place, so a matcher
-#     the consumer rescoped it to survives;
-#   - neither: appended as without it.
-add_hook() {
-    jq --arg event "$1" --arg matcher "$2" --arg cmd "$3" --arg legacy "${4:-}" '
-      def has_cmd($c): any(.hooks[$event][]?; any(.hooks[]?; .command == $c));
-      if has_cmd($cmd)
-      then if $legacy != "" and has_cmd($legacy)
-           then .hooks[$event] |= [
-                  .[] | if any(.hooks[]?; .command == $legacy)
-                        then (.hooks |= map(select(.command != $legacy)))
-                             | select(.hooks | length > 0)
-                        else . end
-                ]
-           else . end
-      elif $legacy != "" and has_cmd($legacy)
-      then .hooks[$event] |= map(
-             if any(.hooks[]?; .command == $legacy)
-             then .hooks |= map(if .command == $legacy then .command = $cmd else . end)
-             else . end)
-      else .hooks //= {} |
-           .hooks[$event] //= [] |
-           .hooks[$event] += [
-             (if $matcher == "" then {} else {matcher: $matcher} end)
-             + {hooks: [{type: "command", command: $cmd}]}
-           ]
-      end
-    '
-}
-
-# The sandbox denies writes into the vendored hook scripts, so a Bash call from
-# the session cannot rewrite them. Exact match only: a near miss such as
-# "./plugin-dev/" is the consumer's own entry and is kept as it is.
-deny_present='any(.sandbox.filesystem.denyWrite[]?; . == "./plugin-dev")'
-deny_plugin_dev() {
-    jq "if $deny_present then . else .sandbox.filesystem.denyWrite += [\"./plugin-dev\"] end"
-}
-
-# shellcheck disable=SC2016  # ${CLAUDE_PROJECT_DIR} is for Claude Code to expand at hook-fire time, not bash now.
-pretool_cmd='bash "${CLAUDE_PROJECT_DIR}/plugin-dev/dogfood.sh" pre-tool'
-# shellcheck disable=SC2016  # same: expanded by Claude Code at hook-fire time.
-session_cmd='bash "${CLAUDE_PROJECT_DIR}/plugin-dev/dogfood.sh" session-start'
-
-mkdir -p .claude
-tmp="$(mktemp "${TMPDIR:-/tmp}/install.XXXXXX")"
-{ if [ -f "$settings" ]; then cat "$settings"; else echo '{}'; fi \
-    | add_hook PreToolUse 'Write|Edit' "$hook_cmd" "$legacy_hook_cmd" \
-    | add_hook PreToolUse 'Write|Edit|NotebookEdit' "$pretool_cmd" \
-    | add_hook SessionStart '' "$session_cmd" \
-    | deny_plugin_dev > "$tmp"; } || {
-    rm -f "$tmp"
-    echo "error: could not wire the hooks into $settings — nothing written." >&2
-    exit 1
-}
-
-# Read before the write, from the file as the consumer left it: whether the
-# legacy spelling is there decides what the run reports.
-requoted=0
-if [ -f "$settings" ] && jq -e --arg l "$legacy_hook_cmd" \
-    '[.hooks.PreToolUse[]? | .hooks[]? | select(.command == $l)] | length > 0' \
-    "$settings" > /dev/null; then
-    requoted=1
-fi
-deny_added=1
-if [ -f "$settings" ] && jq -e "$deny_present" "$settings" > /dev/null; then
-    deny_added=0
-fi
-
-# Every distinct command wired anywhere in a settings file, one per line, empty
-# for a missing file. Residual bound: a command holding a newline reads as two.
-settings_cmds() {
-    if [ -f "$1" ]; then
-        jq -r '[.hooks[]?[]? | .hooks[]? | .command // empty] | unique[]' "$1"
-    fi
-}
-
-if [ -f "$settings" ] && cmp -s "$settings" "$tmp"; then
-    rm -f "$tmp"
-else
-    # Commands the file did not carry before. The version-guard's quoted one
-    # does not count when it replaced the legacy entry: that is the requote.
-    added="$(comm -13 <(settings_cmds "$settings") <(settings_cmds "$tmp"))"
-    if [ "$requoted" -eq 1 ]; then
-        added="$(grep -vxF -- "$hook_cmd" <<<"$added" || true)"
-    fi
-    # Write through the destination rather than `mv`-ing the mktemp file over
-    # it: mktemp creates 0600, and mv carries that mode onto the consumer's
-    # settings file. Redirection keeps an existing file's mode, ownership and
-    # ACL, and creates a new one at the umask like any other tool would.
-    cat "$tmp" > "$settings"
-    rm -f "$tmp"
-    if [ "$requoted" -eq 1 ]; then
-        changed+=("$settings (version-guard hook requoted)")
-    fi
-    if [ "$deny_added" -eq 1 ]; then
-        changed+=("$settings (denies sandbox writes into ./plugin-dev)")
-    fi
-    if [ -n "$added" ]; then
-        changed+=("$settings (wired the version-guard and dogfood hooks)")
-    fi
-    # Whenever the file is written the report names it, even when no line above
-    # fired: a hand-formatted file differs from jq's output byte for byte.
-    if [ "${#changed[@]}" -eq "$settings_mark" ]; then
-        changed+=("$settings (rewritten into jq's format)")
-    fi
-fi
-
 if [ "${#changed[@]}" -eq 0 ]; then
     echo "claude-plugin-dev: already installed, nothing to do."
 else
@@ -311,15 +169,30 @@ else
         echo "  - $c"
     done
     echo
-    echo "Next steps:"
-    echo "  1. Define your precommit and prerelease recipes in justfile."
-    echo "  2. Commit the changes:"
-    echo "     git add $TOOLKIT_PREFIX justfile .claude/settings.json"
-    echo "     git commit -m 'add claude-plugin-dev toolkit'"
-    echo "  3. Set up the dogfood launcher: $TOOLKIT_PREFIX/manual/dogfood.md,"
-    echo "     section Setup. Until then the SessionStart check"
-    echo "     warns on every session."
-    echo "  4. Create the copy the session loads, then launch claude from the"
-    echo "     repo root; without the copy the session starts without the plugin:"
-    echo "     just dogfood"
+    # The setup steps print on the run that vendors the toolkit, the one run that
+    # knows it is a first install. Any other run changed only the justfile: it
+    # asks for a commit of it and points at the manual, which lists the setup
+    # steps for a plugin that has not finished them.
+    if [ -n "$setup" ]; then
+        echo "Next steps:"
+        echo "  1. Define your precommit and prerelease recipes in justfile."
+        echo "  2. Enable the toolkit's hooks in this project. The marketplace"
+        echo "     is registered once per machine:"
+        echo "     claude plugin marketplace add ddaanet/plugins"
+        echo "     claude plugin install plugin-rig@ddaanet --scope project"
+        echo "  3. Commit the changes:"
+        echo "     git add $TOOLKIT_PREFIX justfile .claude/settings.json"
+        echo "     git commit -m 'add claude-plugin-dev toolkit'"
+        echo "  4. Set up the dogfood launcher: $TOOLKIT_PREFIX/manual/dogfood.md,"
+        echo "     section Setup. Until then the SessionStart check"
+        echo "     warns on every session."
+        echo "  5. Create the copy the session loads, then launch claude from the"
+        echo "     repo root; without the copy the session starts without the plugin:"
+        echo "     just dogfood"
+    else
+        echo "Next step: commit the changes:"
+        echo "     git add justfile"
+        echo "     git commit -m 'update claude-plugin-dev wiring'"
+        echo "If this plugin's setup is not finished, $TOOLKIT_PREFIX/README.md lists the steps."
+    fi
 fi
