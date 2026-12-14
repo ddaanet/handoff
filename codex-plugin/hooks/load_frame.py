@@ -1,8 +1,9 @@
 """SessionStart hook: inject the task frame into a Codex session.
 
 Fires on `startup`, `clear` and `compact` (hooks.json). The root is found by
-`_root` from the payload's `cwd`, or from the top superproject when the cwd is
-inside a git submodule, where `validate_root` in checkpoint.py refuses to write.
+`_root` from the payload's `cwd`, or, when the cwd is inside a git submodule,
+where `validate_root` in checkpoint.py refuses to write, from the directory
+holding the submodule's toplevel, outside every submodule.
 It is bounded by the nearest `.git` the user owns: the test `validate_root`
 applies to the cwd it runs in, which the skill makes the project root, while a
 session can start below it. Outside a repository only the cwd itself is
@@ -63,8 +64,10 @@ def main() -> int:
 def _root(cwd: Path) -> Path | None:
     """Return the project root for a session started in cwd, or None.
 
-    A cwd inside a git submodule is first replaced by the superproject's working
-    tree, repeatedly, so a submodule's own files are never read.
+    A cwd inside a git submodule is first replaced by the directory holding the
+    submodule's toplevel, its mount point's parent in the superproject, until
+    the cwd is inside no submodule, so a submodule's own files are never read
+    and a frame between the superproject's toplevel and the mount point is.
 
     Let G be the nearest of cwd and its ancestors whose `.git` exists (file or
     directory) and is owned by the current user. A `.git` owned by someone else
@@ -76,8 +79,11 @@ def _root(cwd: Path) -> Path | None:
     by the current user, else there is no root. The ownership of the two files
     themselves is not checked.
     """
-    while superproject := _superproject(cwd):
-        cwd = superproject
+    while _superproject(cwd):
+        top = next((d for d in (cwd, *cwd.parents) if (d / ".git").exists()), None)
+        if top is None:
+            break
+        cwd = top.parent
     git_root = next((d for d in (cwd, *cwd.parents) if _owned_git(d)), None)
     root: Path | None = None
     if git_root is None:
@@ -92,11 +98,19 @@ def _root(cwd: Path) -> Path | None:
 def _superproject(directory: Path) -> Path | None:
     """Return the working tree of the superproject of directory's repository.
 
-    None outside a submodule, and when git is missing or fails.
+    None outside a submodule, and when git is missing or fails. The lookup runs
+    git in the superproject, whose `core.fsmonitor` git would run as a command:
+    the hook fires in a repository it has not vetted, so it is turned off.
     """
     try:
         found = subprocess.run(
-            ["git", "rev-parse", "--show-superproject-working-tree"],
+            [
+                "git",
+                "-c",
+                "core.fsmonitor=false",
+                "rev-parse",
+                "--show-superproject-working-tree",
+            ],
             cwd=directory,
             capture_output=True,
             text=True,

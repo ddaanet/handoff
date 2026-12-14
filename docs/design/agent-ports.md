@@ -48,8 +48,8 @@ The consequences, kept together so the shape reads in one place:
   tell it from a whole one. The file is the nearest `TODO.md` at or
   above the cwd, not past the git toplevel (the cwd's only outside a
   repository); finding none, it names where the search stopped. Inside a
-  submodule the search, like the read line, goes to the top superproject,
-  where the checkpoint's files are.
+  submodule the search, like the read line, starts outside it, at the mount
+  point's directory, where the checkpoint can write.
 - **No sentinel, no lock, no hold, no `handoff-approved`, no write guard.**
   Each dropped piece lacked its carrier for a structural reason, not because
   hooks are out of scope: Vibe's `pre_tool`/`post_tool` hooks, which run from
@@ -238,10 +238,13 @@ decisions: `plans/2026-12-05-codex-port.md`.
 - **The root is found, not taken from the payload.** The payload's `cwd` is
   the session's, which can be a subdirectory, while the checkpoint writes in
   the project root the skill `cd`s to. `load_frame.py` first leaves any git
-  submodule for its superproject, up to the top, since the checkpoint writes
-  inside none: a submodule's own `TASK.md` or `TODO.md` does not shadow the
-  superproject's. From there, or from `cwd` outside a submodule or when git
-  fails, it walks up to the nearest directory holding a regular `TASK.md` or
+  submodule for the directory holding its toplevel, until outside every one,
+  since the checkpoint writes inside none: a submodule's own `TASK.md` or
+  `TODO.md` does not shadow the superproject's, and a frame in the
+  superproject between its toplevel and the mount point is still the nearest.
+  The lookup runs git with `core.fsmonitor` off, a command the repository
+  would otherwise have the hook run. From there, or from `cwd` outside a
+  submodule or when git fails, it walks up to the nearest directory holding a regular `TASK.md` or
   `TODO.md`, and never past the git root: the nearest directory holding a
   `.git` the current user owns, one owned by another user being skipped. With
   no git root only `cwd` is considered. The directory settled on must be the
