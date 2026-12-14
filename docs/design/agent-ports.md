@@ -47,7 +47,9 @@ The consequences, kept together so the shape reads in one place:
   `TODO.md` once: a copy in context can be cut or stale, and the agent cannot
   tell it from a whole one. The file is the nearest `TODO.md` at or
   above the cwd, not past the git toplevel (the cwd's only outside a
-  repository); finding none, it names where the search stopped.
+  repository); finding none, it names where the search stopped. Inside a
+  submodule the search, like the read line, goes to the top superproject,
+  where the checkpoint's files are.
 - **No sentinel, no lock, no hold, no `handoff-approved`, no write guard.**
   Each dropped piece lacked its carrier for a structural reason, not because
   hooks are out of scope: Vibe's `pre_tool`/`post_tool` hooks, which run from
@@ -59,7 +61,8 @@ The consequences, kept together so the shape reads in one place:
   checkpoint. The check also refuses a cwd inside a git submodule, found by
   `git rev-parse --show-superproject-working-tree`, so the files never land in
   the memory store, at the cost of refusing a submodule opened as its own
-  project. A direct edit to `TASK.md`/`TODO.md` is a plain file write, as
+  project; the read line, `pending` and the Codex hook go to the superproject
+  to match. A direct edit to `TASK.md`/`TODO.md` is a plain file write, as
   under Claude those files always were (NFR1). The hold has nothing to guard:
   under Claude it keeps commands that fire at the turn's end from running over
   a pending memory approval, and here the port runs nothing at the turn's end.
@@ -145,7 +148,9 @@ validation when its file was missing. A direction on the user's own
   name}` (`_native.py`, verified in the 3.0.1 source).
 - **Verification.** Source and tests, 2026-11-23, 3.0.1: the end-to-end
   checkpoint (payload on stdin from a skill-directory path), the schema fork,
-  and gitlore's alias naming. Live, 2026-11-28, 3.0.1, headless `vibe --trust
+  and gitlore's alias naming. The read line passed live, 2026-12-09, 3.0.1,
+  headless `vibe --trust -p` with stdin closed (open, it hangs). Live,
+  2026-11-28, 3.0.1, headless `vibe --trust
   -p` in a clone of this repo, a fresh copy of `agent-plugin/` under a
   separate `VIBE_HOME`: `/handoff:handoff` resolved under that
   slash-menu spelling, the skill ran `checkpoint.py` from its own directory,
@@ -232,14 +237,17 @@ decisions: `plans/2026-12-05-codex-port.md`.
   read; that cost is accepted.
 - **The root is found, not taken from the payload.** The payload's `cwd` is
   the session's, which can be a subdirectory, while the checkpoint writes in
-  the project root the skill `cd`s to. `load_frame.py` walks up from `cwd` to
-  the nearest directory holding a regular `TASK.md` or `TODO.md`, and never
-  past the git root: the nearest directory holding a `.git` the current user
-  owns, one owned by another user being skipped. With no git root only `cwd`
-  is considered. The directory settled on must be the user's, else the hook
-  prints nothing. The bound keeps a file planted by another user in a shared
-  directory such as `/tmp` out of the agent's context; the two files' own
-  ownership is not checked.
+  the project root the skill `cd`s to. `load_frame.py` first leaves any git
+  submodule for its superproject, up to the top, since the checkpoint writes
+  inside none: a submodule's own `TASK.md` or `TODO.md` does not shadow the
+  superproject's. From there, or from `cwd` outside a submodule or when git
+  fails, it walks up to the nearest directory holding a regular `TASK.md` or
+  `TODO.md`, and never past the git root: the nearest directory holding a
+  `.git` the current user owns, one owned by another user being skipped. With
+  no git root only `cwd` is considered. The directory settled on must be the
+  user's, else the hook prints nothing. The bound keeps a file planted by
+  another user in a shared directory such as `/tmp` out of the agent's
+  context; the two files' own ownership is not checked.
 - **Install** is `codex plugin marketplace add <source>` then `codex plugin
   add handoff@<marketplace>`; Codex takes the first marketplace file
   found, `.agents/plugins/marketplace.json` before
@@ -262,19 +270,18 @@ decisions: `plans/2026-12-05-codex-port.md`.
   argument. The direction exists to steer the compactor, and the pointer to the
   two files only compensates for a host with no SessionStart injection, which
   Codex has, so `precompact` ends on `/compact` alone. The transitions stay
-  user-run, as under the other ports.
+  user-run, as under the other ports, though a Stop hook's `codex queue` and an
+  outside rename or compact do reach a running TUI (the 2026-12-14 report).
 - **The commits ask for escalation.** Codex's `workspace-write` sandbox mounts
   the project's `.git` read-only, so the memory commit and the `with-commit`
   commit fail sandboxed, and the agent asks to escalate only when told to.
   The memory directive ends on, and the commit act's first sentence is followed
   by, "The commit writes the project .git, which your sandbox mounts
-  read-only, so run it with escalated permissions." The sentence sat in the
-  memory directive only in the live runs: the agent asked for escalation
-  before its first commit attempt in 3 runs of 3; the commit landed in 1, the
-  other two exiting 127 on a bare `gitlore-commit`, run 1 with no alias or
-  PATH entry, run 3's cause not established. The commit act's half was not
-  run live. Evidence:
-  `plans/reports/2026-12-05-codex-live-smoke.md`, checks 4b and 4c.
+  read-only, so run it with escalated permissions." Live, the agent asked for
+  escalation before its first attempt in 3 runs of 3 for the memory commit and
+  3 of 3 for the commit act. Evidence:
+  `plans/reports/2026-12-05-codex-live-smoke.md`, checks 4b and 4c, and
+  `plans/reports/2026-12-14-codex-live-probes.md`.
 - **The build.** The committed `codex-plugin/` holds the manifest, the hook and
   its config, and `_checkpoint_host.py`, the Codex value of the host seam.
   `just build` runs `scripts/build_codex.py`, which writes the rest from

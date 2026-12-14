@@ -219,7 +219,7 @@ def load_frame(plugin: Path, project: Path, tmp_path: Path) -> str:
         ["sh", "-c", hook["command"]],
         cwd=elsewhere,
         input=json.dumps(payload),
-        env={**os.environ, "PLUGIN_ROOT": str(plugin)},
+        env={**conftest.git_free_env(), "PLUGIN_ROOT": str(plugin)},
         capture_output=True,
         text=True,
         check=False,
@@ -488,3 +488,55 @@ def test_a_foreign_owned_cwd_without_git_is_no_root(
     owner = os.getuid()
     monkeypatch.setattr(os, "getuid", lambda: owner + 1)
     assert hook._root(project) is None
+
+
+ALLOW = ("-c", "protocol.file.allow=always")
+
+
+def add_submodule(parent: Path, source: Path, name: str) -> Path:
+    """Commit `source` and mount it in `parent`; return the submodule."""
+    for repo in (source, parent):
+        if not (repo / ".git").exists():
+            conftest.run_git(repo, "init", "-q")
+    ident = ("-c", "user.email=t@t", "-c", "user.name=t")
+    conftest.run_git(source, *ident, "commit", "-qm", "seed", "--allow-empty")
+    conftest.run_git(parent, *ALLOW, "submodule", "add", "-q", str(source), name)
+    return parent / name
+
+
+@pytest.mark.parametrize("depth", [1, 2])
+def test_a_submodule_session_gets_the_superprojects_frame(
+    plugin: Path, project: Path, tmp_path: Path, depth: int
+) -> None:
+    """The checkpoint never writes inside a submodule, so a submodule's own
+    TODO.md, at any depth, does not shadow the top superproject's files."""
+    leaf = tmp_path / "leaf"
+    leaf.mkdir()
+    if depth == 2:
+        inner = tmp_path / "inner"
+        inner.mkdir()
+        add_submodule(leaf, inner, "inner mod")
+    mounted = [add_submodule(project, leaf, "sub mod")]
+    if depth == 2:
+        conftest.run_git(mounted[0], *ALLOW, "submodule", "update", "-q", "--init")
+        mounted.append(mounted[0] / "inner mod")
+    for sub in mounted:
+        (sub / "TODO.md").write_text("## Remaining\n\n- SUBMODULE TODO\n")
+    (project / "TODO.md").write_text(TODO + "\n")
+    below = mounted[-1] / "below"
+    below.mkdir()
+    found = conftest.run_git(
+        below, "rev-parse", "--show-superproject-working-tree", capture_output=True
+    )
+    assert Path(found.stdout.strip()) == (project, *mounted)[depth - 1]
+    rest = context(load_frame(plugin, below, tmp_path))
+    assert rest == f"\n{TODO}\n\nNo task frame.\n"
+
+
+def test_without_git_the_root_is_still_found(
+    hook: ModuleType, project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (project / ".git").mkdir()
+    (project / "TASK.md").write_text(TASK + "\n")
+    monkeypatch.setenv("PATH", "")
+    assert hook._root(project) == project

@@ -11,9 +11,11 @@ Report the pending work in `TODO.md` at the project root: its
 ## Protocol
 
 1. Read the nearest `TODO.md` at or above the cwd, never past the git
-   toplevel; outside a git repository, read only the cwd's. Read it once:
-   a copy in context is not a substitute, as a cut or stale copy looks the
-   same as a whole one.
+   toplevel; outside a git repository, read only the cwd's. Inside a git
+   submodule, read the superproject's instead: `git rev-parse
+   --show-superproject-working-tree` prints its root; repeat from there until
+   it prints nothing. Read it once: a copy in context is not a substitute, as
+   a cut or stale copy looks the same as a whole one.
 2. List the open decisions and remaining items, grouped as they appear
    ("Open decisions" / "Remaining"). Trim for brevity; do not re-derive
    or editorialize beyond that.

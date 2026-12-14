@@ -1,10 +1,12 @@
 """SessionStart hook: inject the task frame into a Codex session.
 
 Fires on `startup`, `clear` and `compact` (hooks.json). The root is found by
-`_root` from the payload's `cwd`, bounded by the nearest `.git` the user owns:
-the test `validate_root` in checkpoint.py applies to the cwd it runs in, which
-the skill makes the project root, while a session can start below it. Outside a
-repository only the cwd itself is considered. With no root nothing is printed.
+`_root` from the payload's `cwd`, or from the top superproject when the cwd is
+inside a git submodule, where `validate_root` in checkpoint.py refuses to write.
+It is bounded by the nearest `.git` the user owns: the test `validate_root`
+applies to the cwd it runs in, which the skill makes the project root, while a
+session can start below it. Outside a repository only the cwd itself is
+considered. With no root nothing is printed.
 The frame is the Claude loader's (`handoff_frame` in scripts/_lib_frame.sh): a
 timestamp header, then each of TASK.md and TODO.md that has a body by
 `is_empty_body`, inlined with its trailing newlines dropped, and a missing half
@@ -19,6 +21,7 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -60,6 +63,9 @@ def main() -> int:
 def _root(cwd: Path) -> Path | None:
     """Return the project root for a session started in cwd, or None.
 
+    A cwd inside a git submodule is first replaced by the superproject's working
+    tree, repeatedly, so a submodule's own files are never read.
+
     Let G be the nearest of cwd and its ancestors whose `.git` exists (file or
     directory) and is owned by the current user. A `.git` owned by someone else
     is skipped and the search continues up: a stricter variant of git's
@@ -70,6 +76,8 @@ def _root(cwd: Path) -> Path | None:
     by the current user, else there is no root. The ownership of the two files
     themselves is not checked.
     """
+    while superproject := _superproject(cwd):
+        cwd = superproject
     git_root = next((d for d in (cwd, *cwd.parents) if _owned_git(d)), None)
     root: Path | None = None
     if git_root is None:
@@ -79,6 +87,25 @@ def _root(cwd: Path) -> Path | None:
     if root is None or os.lstat(root).st_uid != os.getuid():
         return None
     return root
+
+
+def _superproject(directory: Path) -> Path | None:
+    """Return the working tree of the superproject of directory's repository.
+
+    None outside a submodule, and when git is missing or fails.
+    """
+    try:
+        found = subprocess.run(
+            ["git", "rev-parse", "--show-superproject-working-tree"],
+            cwd=directory,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except OSError:
+        return None
+    path = found.stdout.removesuffix("\n")
+    return Path(path) if found.returncode == 0 and path else None
 
 
 def _owned_git(directory: Path) -> bool:

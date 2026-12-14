@@ -24,8 +24,8 @@ session.
 
   ```
   Before answering the first prompt of a session, read TASK.md and TODO.md
-  in the project root; they are the current task frame and the only thing
-  that survives the /clear.
+  in the project root (from inside a git submodule, the superproject's); they
+  are the current task frame and the only thing that survives the /clear.
   ```
 
   The read is a tool result in the history, so an edit to either file during
