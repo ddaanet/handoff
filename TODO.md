@@ -4,10 +4,12 @@
 
 ## Remaining
 
+- Release the port submodule fix (patch tier): the released Codex hook cannot find the frame from inside a submodule. Trigger: my human partner asks for a release.
+
 - Run live agy's read line, `autoname` and closing line, listed as not tested in docs/design/agent-ports.md. Trigger: my human partner verifies the account in a browser (agy answers 'not eligible for Antigravity').
 
-- Flip the `ddaanet/plugins` catalog for the rename, as briefed in /Users/david/code/claude-plugins/inbox/2026-12-09-rename-back-to-handoff.md: the release created a `handoff` entry beside the old `autodrive-handoff`; reverse `renames`, drop the old entry, fix README and CLAUDE.md. Then `~/.claude/settings.json`'s `enabledPlugins` key. Trigger: my human partner's go-ahead to write in that repo.
+- `ddaa-handoff` and `ddaa-passation` in the `ddaanet/plugins` catalog still describe the plugin as `autodrive-handoff`; the text comes from `plugin.json` in `ddaanet/skills`. Trigger: my human partner's go-ahead to write a note in that repo.
 
-- Codex port, step 6 of plans/2026-12-05-codex-port.md: write `.agents/plugins/marketplace.json` in `ddaanet/plugins` as drafted in /Users/david/code/claude-plugins/inbox/2026-12-08-codex-catalog.md (no `version`, `url` source with `path: codex-plugin`, `ref: dist`). `codex-plugin/` is on `dist` since v0.26.0. The draft predates the rename back: the entry is `handoff`, its URL `https://github.com/ddaanet/handoff.git`, the install id `handoff@ddaanet`. Once the file exists, Codex users can install only what it lists. Trigger: my human partner approves the file.
+- `~/.claude/settings.json`'s `enabledPlugins` key still names `autodrive-handoff@ddaanet`: change it to `handoff@ddaanet`. Trigger: my human partner edits it, the sandbox refuses the write.
 
-- README.md's Codex install section: replace the `<marketplace>` placeholder with `ddaanet/plugins` and `handoff@ddaanet`, and drop "published with the next release". Trigger: the Codex catalog lands in `ddaanet/plugins`.
+- The `handoff` section of `ddaanet/plugins`' README.md says only `TODO.md` is written before a `/compact`; both files are. Trigger: my human partner's go-ahead to write in that repo again.
