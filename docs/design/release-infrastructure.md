@@ -55,9 +55,9 @@ else, naming all three files and versions, as it does a missing, unparseable
 or empty-version manifest. The release enforces the same equality, but only
 when it runs; the gate catches a drift, a hand edit of one manifest, at the
 commit that makes it. The release acts stay decoupled: the tag + GH release +
-marketplace bump run for the Claude surface only, since the port trees have
-no marketplace entry here; their installs are the documented per-consumer
-ones.
+marketplace bump run for the Claude surface only. The Codex entry in
+`ddaanet/plugins` tracks `ref: dist` and carries no version to bump; the Vibe
+and agy installs are the documented per-consumer ones.
 
 There is no port-side version guard hook: the toolkit's
 `version-guard.sh` is a Claude `PreToolUse` hook the toolkit ships and

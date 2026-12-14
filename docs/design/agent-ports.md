@@ -252,7 +252,8 @@ decisions: `plans/2026-12-05-codex-port.md`.
   another user in a shared directory such as `/tmp` out of the agent's
   context; the two files' own ownership is not checked.
 - **Install** is `codex plugin marketplace add <source>` then `codex plugin
-  add handoff@<marketplace>`; Codex takes the first marketplace file
+  add handoff@<marketplace>`, published as `handoff@ddaanet` from
+  `ddaanet/plugins`; Codex takes the first marketplace file
   found, `.agents/plugins/marketplace.json` before
   `.claude-plugin/marketplace.json` (`core-plugins/src/marketplace.rs:20-24`,
   read at `rust-v0.163.0`).
