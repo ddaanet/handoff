@@ -214,6 +214,18 @@ validation when its file was missing. A direction on the user's own
   directive, the agent loaded `gitlore:commit`, showed its summary and stopped
   for approval; once approved, the commit landed by the path form, outside the
   sandbox, and the gitlink was staged.
-- **Not tested:** the read line live under agy; `autoname` live under agy; the closing line after a memory
-  commit, and with-commit, under agy; gitlore from an installed location; a live run from the installed location (the live run used the
-  workspace copy). Detail: `plans/reports/2026-12-01-agy-platform-findings.md`.
+- **Verification of the read line and `autoname`, live, 2026-12-15**, headless
+  `agy -p` (`--output-format stream-json`) in a scratch repo with the tree
+  copied to `.agents/plugins/handoff/`, `TASK.md`, `TODO.md` and the read line
+  in `AGENTS.md`: asked only to reply "ready", the agent called `read_file` on
+  `TASK.md` then `TODO.md` before answering; the same repo without `AGENTS.md`
+  answered with no tool call. `handoff:autoname` ran `checkpoint.py` from the
+  workspace copy and its final line was `/rename <title>`. Run from the
+  Claude Code plugin's own checkout instead, agy resolved `handoff:autoname`
+  to the Claude tree's skill and `handoff-checkpoint` exited 2 (`HANDOFF_ROOT`
+  unset): the port is exercised only from a project that does not also load
+  the Claude plugin.
+- **Not tested:** the closing line after a memory commit, and with-commit,
+  under agy; gitlore from an installed location; a live run from the installed
+  location (the live runs used the workspace copy). Detail:
+  `plans/reports/2026-12-01-agy-platform-findings.md`.

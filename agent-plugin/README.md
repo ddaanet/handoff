@@ -134,8 +134,8 @@ both files are edited mid-session. The read line keeps the frame in history,
 where an edit does not touch it. If you set up the earlier
 `@[Task frame](TASK.md)` and `@[Todo list](TODO.md)` lines, delete them from
 `AGENTS.md`: they keep a system-prompt copy that probably voids the prompt
-cache on every edit. The read line is not yet run live under agy; Vibe uses the same
-line.
+cache on every edit. The read line is run live under agy (it reads both files
+before the first answer); Vibe uses the same line.
 
 ### Memory
 
