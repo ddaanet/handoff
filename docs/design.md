@@ -233,8 +233,8 @@ Where the argument lives:
 - [Scoping](design/scoping.md) — Which root does a hook anchor on, and how is
   a session that drifts out of it reported?
 - [The agent ports](design/agent-ports.md) — What survives on Vibe and agy,
-  where nothing runs a transition, and what drops with the mod; Codex's frame
-  hook is [its own node](design/agent-ports-codex.md).
+  what drops with the mod, and where does the compact seam live? Codex has
+  [its own node](design/agent-ports-codex.md).
 - [Release infrastructure](design/release-infrastructure.md) — Why is the
   release machinery vendored from claude-plugin-dev rather than inlined?
 - [Design decisions](design/decisions.md) — Why is each standing call the way
