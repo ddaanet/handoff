@@ -245,6 +245,13 @@ validation when its file was missing. A direction on the user's own
   memory directive, the approval stop, the `index.lock` read-only refusal and
   the denied `BypassSandbox` retry came out as in the workspace-copy run. Both
   were uninstalled after.
-- **Not tested:** the closing line after a *landed* memory commit under agy,
-  which a headless run cannot reach while the retry outside agy's sandbox is
-  denied. Detail: `plans/reports/2026-12-01-agy-platform-findings.md`.
+- **Verification of a landed memory commit, live, 2026-12-17**, interactive
+  agy 1.5.21 in tmux, the port and gitlore 0.19.1 installed as above: after
+  the approval the sandboxed `gitlore-commit` failed on the `index.lock`
+  refusal, agy then asked permission to run it outside the sandbox ("the
+  auto-run safety check did not complete"), and once that was granted for the
+  one command it exited 0. The memory commit landed, the parent commit took
+  `TASK.md`, `TODO.md` and the gitlink, and the run ended on the `/clear` then
+  `/rename <title>` line. Headless `-p` cannot take that step, since the
+  prompt has no one to answer it. No gap is listed as untested
+  under agy now. Detail: `plans/reports/2026-12-01-agy-platform-findings.md`.
