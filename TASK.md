@@ -1,1 +1,1 @@
-Release handoff 0.26.1 (patch tier) from `dev` onto `main`, through the `edify:release` cascade. No release step has run yet, so start at its step 1. The delta past v0.26.0 is two Codex frame-lookup fixes (da87535e, 426d24cb) plus docs commits, each already reviewed per commit. First action: load `edify:release` and run its step 1.
+# No current task
