@@ -96,6 +96,34 @@ def git_free_env() -> dict[str, str]:
     return env
 
 
+def load_frame(plugin: Path, project: Path, tmp_path: Path) -> str:
+    """Run the SessionStart hook as Codex does and return its stdout."""
+    config = json.loads((plugin / "hooks" / "hooks.json").read_text())
+    (group,) = config["hooks"]["SessionStart"]
+    assert group["matcher"] == "startup|clear|compact"
+    (hook,) = group["hooks"]
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir(exist_ok=True)
+    payload = {
+        "session_id": "thread-1",
+        "cwd": str(project),
+        "hook_event_name": "SessionStart",
+        "source": "startup",
+    }
+    result = subprocess.run(
+        ["sh", "-c", hook["command"]],
+        cwd=elsewhere,
+        input=json.dumps(payload),
+        env={**git_free_env(), "PLUGIN_ROOT": str(plugin)},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stderr == ""
+    return result.stdout
+
+
 def run_git(
     cwd: Path, *args: str, capture_output: bool = False
 ) -> subprocess.CompletedProcess[str]:

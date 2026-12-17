@@ -201,34 +201,6 @@ def project(tmp_path: Path) -> Path:
     return root
 
 
-def load_frame(plugin: Path, project: Path, tmp_path: Path) -> str:
-    """Run the SessionStart hook as Codex does and return its stdout."""
-    config = json.loads((plugin / "hooks" / "hooks.json").read_text())
-    (group,) = config["hooks"]["SessionStart"]
-    assert group["matcher"] == "startup|clear|compact"
-    (hook,) = group["hooks"]
-    elsewhere = tmp_path / "elsewhere"
-    elsewhere.mkdir(exist_ok=True)
-    payload = {
-        "session_id": "thread-1",
-        "cwd": str(project),
-        "hook_event_name": "SessionStart",
-        "source": "startup",
-    }
-    result = subprocess.run(
-        ["sh", "-c", hook["command"]],
-        cwd=elsewhere,
-        input=json.dumps(payload),
-        env={**conftest.git_free_env(), "PLUGIN_ROOT": str(plugin)},
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    assert result.returncode == 0, result.stderr
-    assert result.stderr == ""
-    return result.stdout
-
-
 def context(stdout: str) -> str:
     """The additionalContext of a SessionStart output, its header checked."""
     assert stdout, "the hook printed nothing"
@@ -248,7 +220,7 @@ def test_the_frame_holds_both_files(
     """Each file inlined under the header, its trailing newlines dropped."""
     (project / "TASK.md").write_text(TASK + "\n\n")
     (project / "TODO.md").write_text(TODO + "\n")
-    rest = context(load_frame(plugin, project, tmp_path))
+    rest = context(conftest.load_frame(plugin, project, tmp_path))
     assert rest == f"\n{TASK}\n\n{TODO}\n"
 
 
@@ -256,7 +228,7 @@ def test_the_frame_names_a_missing_todo(
     plugin: Path, project: Path, tmp_path: Path
 ) -> None:
     (project / "TASK.md").write_text(TASK + "\n")
-    rest = context(load_frame(plugin, project, tmp_path))
+    rest = context(conftest.load_frame(plugin, project, tmp_path))
     assert rest == f"\n{TASK}\n\nNo todo.\n"
 
 
@@ -266,7 +238,7 @@ def test_the_frame_names_a_missing_task(
     """A task file of headings alone has no body and counts as missing."""
     (project / "TASK.md").write_text("## Current task\n\n")
     (project / "TODO.md").write_text(TODO + "\n")
-    rest = context(load_frame(plugin, project, tmp_path))
+    rest = context(conftest.load_frame(plugin, project, tmp_path))
     assert rest == f"\n{TODO}\n\nNo task frame.\n"
 
 
@@ -274,7 +246,7 @@ def test_neither_file_with_a_body_prints_nothing(
     plugin: Path, project: Path, tmp_path: Path
 ) -> None:
     (project / "TODO.md").write_text("## Open decisions\n\n## Remaining\n")
-    assert load_frame(plugin, project, tmp_path) == ""
+    assert conftest.load_frame(plugin, project, tmp_path) == ""
 
 
 @pytest.mark.parametrize("linked", ["TASK.md", "TODO.md"])
@@ -291,7 +263,7 @@ def test_a_symlinked_file_is_absent(
             (project / name).symlink_to(target)
         else:
             (project / name).write_text(text + "\n")
-    rest = context(load_frame(plugin, project, tmp_path))
+    rest = context(conftest.load_frame(plugin, project, tmp_path))
     assert "LINKED TARGET" not in rest
     if linked == "TASK.md":
         assert rest == f"\n{TODO}\n\nNo task frame.\n"
@@ -314,7 +286,7 @@ def test_a_subdirectory_holding_only_a_link_is_not_the_root(
     below = project / "sub"
     below.mkdir()
     (below / linked).symlink_to(target)
-    rest = context(load_frame(plugin, below, tmp_path))
+    rest = context(conftest.load_frame(plugin, below, tmp_path))
     assert rest == f"\n{TASK}\n\n{TODO}\n"
 
 
@@ -328,7 +300,7 @@ def test_a_session_cwd_below_the_root_gets_the_frame(
     (project / "TODO.md").write_text(TODO + "\n")
     below = project / "sub" / "deeper"
     below.mkdir(parents=True)
-    rest = context(load_frame(plugin, below, tmp_path))
+    rest = context(conftest.load_frame(plugin, below, tmp_path))
     assert rest == f"\n{TASK}\n\n{TODO}\n"
 
 
@@ -345,7 +317,7 @@ def test_the_nearest_root_wins_over_the_git_root(
     (nested / "TASK.md").write_text(TASK + "\n")
     below = nested / "deeper"
     below.mkdir()
-    rest = context(load_frame(plugin, below, tmp_path))
+    rest = context(conftest.load_frame(plugin, below, tmp_path))
     assert rest == f"\n{TASK}\n\nNo todo.\n"
 
 
@@ -360,7 +332,7 @@ def test_no_root_above_the_cwd_prints_nothing(
         assert not (d / ".git").exists(), d
         assert not (d / "TASK.md").is_file(), d
         assert not (d / "TODO.md").is_file(), d
-    assert load_frame(plugin, below, tmp_path) == ""
+    assert conftest.load_frame(plugin, below, tmp_path) == ""
 
 
 def assert_no_markers_above(start: Path) -> None:
@@ -380,7 +352,7 @@ def test_a_file_in_a_non_git_ancestor_is_not_read(
     below.mkdir()
     assert_no_markers_above(below)
     (project / "TASK.md").write_text(TASK + "\n")
-    assert load_frame(plugin, below, tmp_path) == ""
+    assert conftest.load_frame(plugin, below, tmp_path) == ""
 
 
 def test_a_non_git_cwd_holding_a_file_gets_its_frame(
@@ -388,7 +360,7 @@ def test_a_non_git_cwd_holding_a_file_gets_its_frame(
 ) -> None:
     assert_no_markers_above(project)
     (project / "TASK.md").write_text(TASK + "\n")
-    rest = context(load_frame(plugin, project, tmp_path))
+    rest = context(conftest.load_frame(plugin, project, tmp_path))
     assert rest == f"\n{TASK}\n\nNo todo.\n"
 
 
@@ -399,7 +371,7 @@ def test_a_git_file_marks_the_root(plugin: Path, project: Path, tmp_path: Path) 
     (project / "TODO.md").write_text(TODO + "\n")
     below = project / "sub" / "deeper"
     below.mkdir(parents=True)
-    rest = context(load_frame(plugin, below, tmp_path))
+    rest = context(conftest.load_frame(plugin, below, tmp_path))
     assert rest == f"\n{TASK}\n\n{TODO}\n"
 
 
@@ -414,7 +386,7 @@ def test_a_file_above_the_git_root_is_not_read(
     (repo / ".git").mkdir(parents=True)
     below = repo / "sub"
     below.mkdir()
-    assert load_frame(plugin, below, tmp_path) == ""
+    assert conftest.load_frame(plugin, below, tmp_path) == ""
 
 
 @pytest.fixture
@@ -529,7 +501,7 @@ def test_a_submodule_session_gets_the_superprojects_frame(
         below, "rev-parse", "--show-superproject-working-tree", capture_output=True
     )
     assert Path(found.stdout.strip()) == (project, *mounted)[depth - 1]
-    rest = context(load_frame(plugin, below, tmp_path))
+    rest = context(conftest.load_frame(plugin, below, tmp_path))
     assert rest == f"\n{TODO}\n\nNo task frame.\n"
 
 

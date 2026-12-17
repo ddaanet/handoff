@@ -60,7 +60,7 @@ def test_a_frame_between_the_superproject_and_the_mount_point_wins(
     (project / "pkg" / "TODO.md").write_text(port.TODO + "\n")
     below = cwd / "below"
     below.mkdir()
-    rest = port.context(port.load_frame(plugin, below, tmp_path))
+    rest = port.context(conftest.load_frame(plugin, below, tmp_path))
     assert rest == f"\n{port.TODO}\n\nNo task frame.\n"
 
 
@@ -78,6 +78,6 @@ def test_the_superproject_lookup_runs_no_configured_fsmonitor(
     monitor.write_text(f"#!/bin/sh\ntouch '{marker}'\n")
     monitor.chmod(0o755)
     conftest.run_git(project, "config", "core.fsmonitor", str(monitor))
-    rest = port.context(port.load_frame(plugin, mounted, tmp_path))
+    rest = port.context(conftest.load_frame(plugin, mounted, tmp_path))
     assert rest == f"\n{port.TODO}\n\nNo task frame.\n"
     assert not marker.exists()
