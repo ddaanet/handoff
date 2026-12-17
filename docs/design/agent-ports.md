@@ -235,8 +235,9 @@ validation when its file was missing. A direction on the user's own
   `.git/modules/gitlore-memory/index.lock: Read-only file system`, agy's
   terminal sandbox, whose `BypassSandbox` retry the headless run denied. The
   agent still ended on the `/clear` then `/rename <title>` line, claiming no
-  commit it had not made, so the closing line after a *landed* commit stays
-  unobserved. `--dangerously-skip-permissions` was not used.
+  commit it had not made, so this headless run did not observe the closing
+  line after a *landed* commit (the interactive run below did).
+  `--dangerously-skip-permissions` was not used.
 - **Verification from the installed location, live, 2026-12-17**, the same
   headless three-turn run after `agy plugin install` of the port and of gitlore
   0.19.1, with no workspace copy: both installed to
@@ -252,6 +253,7 @@ validation when its file was missing. A direction on the user's own
   auto-run safety check did not complete"), and once that was granted for the
   one command it exited 0. The memory commit landed, the parent commit took
   `TASK.md`, `TODO.md` and the gitlink, and the run ended on the `/clear` then
-  `/rename <title>` line. Headless `-p` cannot take that step, since the
-  prompt has no one to answer it. No gap is listed as untested
-  under agy now. Detail: `plans/reports/2026-12-01-agy-platform-findings.md`.
+  `/rename <title>` line. The two headless runs above were denied that
+  permission, while the 2026-12-02 headless run landed the commit by the path
+  form, so a headless grant is not reliable. Detail:
+  `plans/reports/2026-12-01-agy-platform-findings.md`.
