@@ -1,10 +1,13 @@
 """SessionStart hook: inject the task frame into a Codex session.
 
 Fires on `startup`, `clear` and `compact` (hooks.json). The root is found by
-`_root` from the payload's `cwd`, bounded by the nearest `.git` the user owns:
-the test `validate_root` in checkpoint.py applies to the cwd it runs in, which
-the skill makes the project root, while a session can start below it. Outside a
-repository only the cwd itself is considered. With no root nothing is printed.
+`_root` from the payload's `cwd`, or, when the cwd is inside a git submodule,
+where `validate_root` in checkpoint.py refuses to write, from the directory
+holding the submodule's toplevel, outside every submodule.
+It is bounded by the nearest `.git` the user owns: the test `validate_root`
+applies to the cwd it runs in, which the skill makes the project root, while a
+session can start below it. Outside a repository only the cwd itself is
+considered. With no root nothing is printed.
 The frame is the Claude loader's (`handoff_frame` in scripts/_lib_frame.sh): a
 timestamp header, then each of TASK.md and TODO.md that has a body by
 `is_empty_body`, inlined with its trailing newlines dropped, and a missing half
@@ -17,8 +20,10 @@ preview and a path to the full text.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -60,6 +65,14 @@ def main() -> int:
 def _root(cwd: Path) -> Path | None:
     """Return the project root for a session started in cwd, or None.
 
+    The cwd is first resolved to its physical path, so every walk up from it
+    follows the directories git sees, not those a symlink names.
+
+    A cwd inside a git submodule is first replaced by the directory holding the
+    submodule's toplevel, its mount point's parent in the superproject, until
+    the cwd is inside no submodule, so a submodule's own files are never read
+    and a frame between the superproject's toplevel and the mount point is.
+
     Let G be the nearest of cwd and its ancestors whose `.git` exists (file or
     directory) and is owned by the current user. A `.git` owned by someone else
     is skipped and the search continues up: a stricter variant of git's
@@ -70,6 +83,13 @@ def _root(cwd: Path) -> Path | None:
     by the current user, else there is no root. The ownership of the two files
     themselves is not checked.
     """
+    with contextlib.suppress(OSError, RuntimeError):
+        cwd = cwd.resolve()
+    while _superproject(cwd):
+        top = next((d for d in (cwd, *cwd.parents) if (d / ".git").exists()), None)
+        if top is None:
+            break
+        cwd = top.parent
     git_root = next((d for d in (cwd, *cwd.parents) if _owned_git(d)), None)
     root: Path | None = None
     if git_root is None:
@@ -79,6 +99,62 @@ def _root(cwd: Path) -> Path | None:
     if root is None or os.lstat(root).st_uid != os.getuid():
         return None
     return root
+
+
+def _superproject(directory: Path) -> Path | None:
+    """Return the working tree of the superproject of directory's repository.
+
+    None outside a submodule, and when git is missing or fails. The hook fires
+    in a repository it has not vetted, and the lookup runs git in its
+    superproject, so what that repository's configuration could have git run is
+    turned off: `core.fsmonitor`, and the lazy fetch of a missing object, whose
+    promisor remote's `uploadpack` is a command. The hook's inherited
+    repository-local variables (`GIT_LOCAL_ENV`) are dropped, so a `GIT_DIR` or
+    `GIT_WORK_TREE` from a launching git hook does not point git at another
+    repository than directory's.
+    """
+    env = {k: v for k, v in os.environ.items() if k not in GIT_LOCAL_ENV}
+    env["GIT_NO_LAZY_FETCH"] = "1"
+    try:
+        found = subprocess.run(
+            [
+                "git",
+                "-c",
+                "core.fsmonitor=false",
+                "rev-parse",
+                "--show-superproject-working-tree",
+            ],
+            cwd=directory,
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except OSError:
+        return None
+    path = found.stdout.removesuffix("\n")
+    return Path(path) if found.returncode == 0 and path else None
+
+
+GIT_LOCAL_ENV = frozenset(
+    {
+        "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+        "GIT_COMMON_DIR",
+        "GIT_CONFIG",
+        "GIT_CONFIG_COUNT",
+        "GIT_CONFIG_PARAMETERS",
+        "GIT_DIR",
+        "GIT_GRAFT_FILE",
+        "GIT_IMPLICIT_WORK_TREE",
+        "GIT_INDEX_FILE",
+        "GIT_NO_REPLACE_OBJECTS",
+        "GIT_OBJECT_DIRECTORY",
+        "GIT_PREFIX",
+        "GIT_REPLACE_REF_BASE",
+        "GIT_SHALLOW_FILE",
+        "GIT_WORK_TREE",
+    }
+)  # `git rev-parse --local-env-vars`
 
 
 def _owned_git(directory: Path) -> bool:
