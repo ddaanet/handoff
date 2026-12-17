@@ -10,6 +10,7 @@ configured commands. The build, the hook run and the submodule helper are
 
 from __future__ import annotations
 
+import os
 import shutil
 from pathlib import Path
 
@@ -81,3 +82,71 @@ def test_the_superproject_lookup_runs_no_configured_fsmonitor(
     rest = port.context(conftest.load_frame(plugin, mounted, tmp_path))
     assert rest == f"\n{port.TODO}\n\nNo task frame.\n"
     assert not marker.exists()
+
+
+def test_the_superproject_lookup_ignores_inherited_repository_variables(
+    plugin: Path, project: Path, tmp_path: Path
+) -> None:
+    """Codex launched from a git hook inherits `GIT_DIR` and `GIT_WORK_TREE` for
+    the superproject; git run with them would not see the submodule."""
+    leaf = tmp_path / "leaf"
+    leaf.mkdir()
+    mounted = port.add_submodule(project, leaf, "sub mod")
+    (project / "TODO.md").write_text(port.TODO + "\n")
+    inherited = {
+        "GIT_DIR": str(project / ".git"),
+        "GIT_WORK_TREE": str(project),
+    }
+    rest = port.context(conftest.load_frame(plugin, mounted, tmp_path, inherited))
+    assert rest == f"\n{port.TODO}\n\nNo task frame.\n"
+
+
+def test_the_superproject_lookup_forbids_lazy_fetch(
+    plugin: Path, project: Path, tmp_path: Path
+) -> None:
+    """A missing tree in an unvetted superproject must not be lazily fetched
+    through its promisor remote's `uploadpack` command: git sees
+    `GIT_NO_LAZY_FETCH=1`, seen here through a `git` ahead on PATH."""
+    leaf = tmp_path / "leaf"
+    leaf.mkdir()
+    mounted = port.add_submodule(project, leaf, "sub mod")
+    seen = tmp_path / "lazy fetch flag"
+    real = shutil.which("git")
+    shim_dir = tmp_path / "shim"
+    shim_dir.mkdir()
+    shim = shim_dir / "git"
+    shim.write_text(
+        f"#!/bin/sh\necho \"$GIT_NO_LAZY_FETCH\" >> '{seen}'\nexec '{real}' \"$@\"\n"
+    )
+    shim.chmod(0o755)
+    path = f"{shim_dir}{os.pathsep}{os.environ['PATH']}"
+    conftest.load_frame(plugin, mounted, tmp_path, {"PATH": path})
+    flags = seen.read_text().split()
+    assert flags
+    assert set(flags) == {"1"}
+
+
+def _symlink_project(project: Path, tmp_path: Path) -> Path:
+    """The superproject with submodule `sub` mounted; return the mount."""
+    leaf = tmp_path / "leaf"
+    leaf.mkdir()
+    mounted = port.add_submodule(project, leaf, "sub")
+    (project / "TODO.md").write_text(port.TODO + "\n")
+    (mounted / "deep").mkdir()
+    return mounted
+
+
+@pytest.mark.parametrize("target", ["sub/deep", "sub"])
+def test_a_symlinked_cwd_gets_the_nearest_physical_frame(
+    plugin: Path, project: Path, tmp_path: Path, target: str
+) -> None:
+    """An alias to a directory in or at a submodule's mount, with a competing
+    `TASK.md` beside the alias, is judged by where it points."""
+    _symlink_project(project, tmp_path)
+    alias_dir = project / "aliases"
+    alias_dir.mkdir()
+    (alias_dir / "TASK.md").write_text("## Current task\n\nThe alias's.\n")
+    alias = alias_dir / "shortcut"
+    alias.symlink_to(project / target)
+    rest = port.context(conftest.load_frame(plugin, alias, tmp_path))
+    assert rest == f"\n{port.TODO}\n\nNo task frame.\n"

@@ -96,8 +96,14 @@ def git_free_env() -> dict[str, str]:
     return env
 
 
-def load_frame(plugin: Path, project: Path, tmp_path: Path) -> str:
-    """Run the SessionStart hook as Codex does and return its stdout."""
+def load_frame(
+    plugin: Path,
+    project: Path,
+    tmp_path: Path,
+    env: dict[str, str] | None = None,
+) -> str:
+    """Run the SessionStart hook as Codex does and return its stdout, with `env`
+    added to its git-free environment."""
     config = json.loads((plugin / "hooks" / "hooks.json").read_text())
     (group,) = config["hooks"]["SessionStart"]
     assert group["matcher"] == "startup|clear|compact"
@@ -114,7 +120,7 @@ def load_frame(plugin: Path, project: Path, tmp_path: Path) -> str:
         ["sh", "-c", hook["command"]],
         cwd=elsewhere,
         input=json.dumps(payload),
-        env={**git_free_env(), "PLUGIN_ROOT": str(plugin)},
+        env={**git_free_env(), "PLUGIN_ROOT": str(plugin), **(env or {})},
         capture_output=True,
         text=True,
         check=False,

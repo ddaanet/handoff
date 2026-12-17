@@ -20,6 +20,7 @@ preview and a path to the full text.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import subprocess
@@ -64,6 +65,9 @@ def main() -> int:
 def _root(cwd: Path) -> Path | None:
     """Return the project root for a session started in cwd, or None.
 
+    The cwd is first resolved to its physical path, so every walk up from it
+    follows the directories git sees, not those a symlink names.
+
     A cwd inside a git submodule is first replaced by the directory holding the
     submodule's toplevel, its mount point's parent in the superproject, until
     the cwd is inside no submodule, so a submodule's own files are never read
@@ -79,6 +83,8 @@ def _root(cwd: Path) -> Path | None:
     by the current user, else there is no root. The ownership of the two files
     themselves is not checked.
     """
+    with contextlib.suppress(OSError, RuntimeError):
+        cwd = cwd.resolve()
     while _superproject(cwd):
         top = next((d for d in (cwd, *cwd.parents) if (d / ".git").exists()), None)
         if top is None:
@@ -98,10 +104,17 @@ def _root(cwd: Path) -> Path | None:
 def _superproject(directory: Path) -> Path | None:
     """Return the working tree of the superproject of directory's repository.
 
-    None outside a submodule, and when git is missing or fails. The lookup runs
-    git in the superproject, whose `core.fsmonitor` git would run as a command:
-    the hook fires in a repository it has not vetted, so it is turned off.
+    None outside a submodule, and when git is missing or fails. The hook fires
+    in a repository it has not vetted, and the lookup runs git in its
+    superproject, so what that repository's configuration could have git run is
+    turned off: `core.fsmonitor`, and the lazy fetch of a missing object, whose
+    promisor remote's `uploadpack` is a command. The hook's inherited
+    repository-local variables (`GIT_LOCAL_ENV`) are dropped, so a `GIT_DIR` or
+    `GIT_WORK_TREE` from a launching git hook does not point git at another
+    repository than directory's.
     """
+    env = {k: v for k, v in os.environ.items() if k not in GIT_LOCAL_ENV}
+    env["GIT_NO_LAZY_FETCH"] = "1"
     try:
         found = subprocess.run(
             [
@@ -112,6 +125,7 @@ def _superproject(directory: Path) -> Path | None:
                 "--show-superproject-working-tree",
             ],
             cwd=directory,
+            env=env,
             capture_output=True,
             text=True,
             check=False,
@@ -120,6 +134,27 @@ def _superproject(directory: Path) -> Path | None:
         return None
     path = found.stdout.removesuffix("\n")
     return Path(path) if found.returncode == 0 and path else None
+
+
+GIT_LOCAL_ENV = frozenset(
+    {
+        "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+        "GIT_COMMON_DIR",
+        "GIT_CONFIG",
+        "GIT_CONFIG_COUNT",
+        "GIT_CONFIG_PARAMETERS",
+        "GIT_DIR",
+        "GIT_GRAFT_FILE",
+        "GIT_IMPLICIT_WORK_TREE",
+        "GIT_INDEX_FILE",
+        "GIT_NO_REPLACE_OBJECTS",
+        "GIT_OBJECT_DIRECTORY",
+        "GIT_PREFIX",
+        "GIT_REPLACE_REF_BASE",
+        "GIT_SHALLOW_FILE",
+        "GIT_WORK_TREE",
+    }
+)  # `git rev-parse --local-env-vars`
 
 
 def _owned_git(directory: Path) -> bool:

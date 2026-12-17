@@ -23,8 +23,13 @@ decisions: `plans/2026-12-05-codex-port.md`.
   since the checkpoint writes inside none: a submodule's own `TASK.md` or
   `TODO.md` does not shadow the superproject's, and a frame in the
   superproject between its toplevel and the mount point is still the nearest.
-  The lookup runs git with `core.fsmonitor` off, a command the repository
-  would otherwise have the hook run. From there, or from `cwd` outside a
+  The lookup runs git with `core.fsmonitor` off and `GIT_NO_LAZY_FETCH=1`,
+  each a command the superproject's configuration would otherwise have the
+  hook run (the fsmonitor hook; a promisor remote's `uploadpack` on a lazy
+  fetch of a missing tree), and with git's repository-local variables
+  (`GIT_DIR`, `GIT_WORK_TREE`, ...) dropped, so a launching git hook's cannot
+  point it at another repository. The cwd is resolved to its physical path
+  first, so a symlinked cwd climbs the directories git sees. From there, or from `cwd` outside a
   submodule or when git fails, it walks up to the nearest directory holding a regular `TASK.md` or
   `TODO.md`, and never past the git root: the nearest directory holding a
   `.git` the current user owns, one owned by another user being skipped. With
