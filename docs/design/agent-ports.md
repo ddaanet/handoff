@@ -237,7 +237,14 @@ validation when its file was missing. A direction on the user's own
   agent still ended on the `/clear` then `/rename <title>` line, claiming no
   commit it had not made, so the closing line after a *landed* commit stays
   unobserved. `--dangerously-skip-permissions` was not used.
-- **Not tested:** the closing line after a landed memory commit under agy;
-  gitlore and the port from an installed location (`agy plugin install` writes
-  the real `~/.gemini`, left alone). Detail:
-  `plans/reports/2026-12-01-agy-platform-findings.md`.
+- **Verification from the installed location, live, 2026-12-17**, the same
+  headless three-turn run after `agy plugin install` of the port and of gitlore
+  0.19.1, with no workspace copy: both installed to
+  `~/.gemini/config/plugins/` (4 and 6 skills, gitlore's 3 commands converted
+  to skills), `handoff:handoff` ran the checkpoint from there, and the
+  memory directive, the approval stop, the `index.lock` read-only refusal and
+  the denied `BypassSandbox` retry came out as in the workspace-copy run. Both
+  were uninstalled after.
+- **Not tested:** the closing line after a *landed* memory commit under agy,
+  which a headless run cannot reach while the retry outside agy's sandbox is
+  denied. Detail: `plans/reports/2026-12-01-agy-platform-findings.md`.
