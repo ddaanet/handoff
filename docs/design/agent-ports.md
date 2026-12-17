@@ -225,7 +225,19 @@ validation when its file was missing. A direction on the user's own
   to the Claude tree's skill and `handoff-checkpoint` exited 2 (`HANDOFF_ROOT`
   unset): the port is exercised only from a project that does not also load
   the Claude plugin.
-- **Not tested:** the closing line after a memory commit, and with-commit,
-  under agy; gitlore from an installed location; a live run from the installed
-  location (the live runs used the workspace copy). Detail:
+- **Verification of with-commit, live, 2026-12-17**, headless `agy -p` 1.5.21
+  over three turns, a scratch repo with a dirty `gitlore-memory` submodule,
+  the port and gitlore 0.19.1 copied to `.agents/plugins/` and no gitlore
+  directory on PATH: `handoff:handoff` with `with-commit` ran the checkpoint,
+  the agent loaded `gitlore:commit` and stopped at the approval. After
+  "Approved." the commit did not land: the bare `gitlore-commit` was
+  backgrounded, and the path form exited 1 on
+  `.git/modules/gitlore-memory/index.lock: Read-only file system`, agy's
+  terminal sandbox, whose `BypassSandbox` retry the headless run denied. The
+  agent still ended on the `/clear` then `/rename <title>` line, claiming no
+  commit it had not made, so the closing line after a *landed* commit stays
+  unobserved. `--dangerously-skip-permissions` was not used.
+- **Not tested:** the closing line after a landed memory commit under agy;
+  gitlore and the port from an installed location (`agy plugin install` writes
+  the real `~/.gemini`, left alone). Detail:
   `plans/reports/2026-12-01-agy-platform-findings.md`.
